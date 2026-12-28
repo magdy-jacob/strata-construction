@@ -556,19 +556,19 @@ function makeParticles(count: number) {
 type Key = { p: number; pos: [number, number, number]; look: [number, number, number] };
 
 const KEYS: Key[] = [
-  { p: 0.0, pos: [62, 36, 78], look: [0, 30, 0] },
-  { p: 0.12, pos: [58, 32, 70], look: [0, 29, 0] },
-  { p: 0.22, pos: [62, 26, 64], look: [0, 25, 0] },
-  { p: 0.34, pos: [78, 30, 58], look: [0, 28, 0] },
-  { p: 0.46, pos: [64, 40, 50], look: [0, 33, 0] },
-  { p: 0.55, pos: [-72, 46, 62], look: [0, 34, 0] },
-  { p: 0.64, pos: [-40, 34, 40], look: [0, 29, 0] },
-  { p: 0.7, pos: [6, 28, 20], look: [0, 27.2, 0] },
-  { p: 0.76, pos: [1.4, 27.2, 10], look: [0, 27.2, -6] },
-  { p: 0.82, pos: [0, 27.2, 3.2], look: [0, 27.2, -10] },
+  { p: 0.0, pos: [78, 44, 96], look: [0, 32, 0] },
+  { p: 0.12, pos: [74, 40, 88], look: [0, 31, 0] },
+  { p: 0.22, pos: [80, 32, 82], look: [0, 27, 0] },
+  { p: 0.34, pos: [104, 36, 78], look: [0, 29, 0] },
+  { p: 0.46, pos: [86, 48, 66], look: [0, 34, 0] },
+  { p: 0.55, pos: [-96, 54, 82], look: [0, 34, 0] },
+  { p: 0.64, pos: [-58, 40, 58], look: [0, 30, 0] },
+  { p: 0.7, pos: [8, 28.4, 22], look: [0, 27.2, 0] },
+  { p: 0.76, pos: [1.6, 27.2, 11], look: [0, 27.2, -6] },
+  { p: 0.82, pos: [0, 27.2, 3.4], look: [0, 27.2, -10] },
   { p: 0.87, pos: [0, 27.3, -6.4], look: [0, 27.4, -26] },
-  { p: 0.93, pos: [-30, 44, -44], look: [0, 27, 0] },
-  { p: 1.0, pos: [-46, 60, -58], look: [0, 22, 0] },
+  { p: 0.93, pos: [-42, 50, -60], look: [0, 27, 0] },
+  { p: 1.0, pos: [-62, 66, -78], look: [0, 22, 0] },
 ];
 
 const vPos = new THREE.Vector3();
@@ -577,7 +577,7 @@ const vLook = new THREE.Vector3();
 export function cameraAt(p: number, outPos: THREE.Vector3, outLook: THREE.Vector3) {
   const t = clamp01(p);
   let i = 0;
-  while (i < KEYS.length - 2 && t > KEYS[i + 1].p) i++;
+  while (i < KEYS.length - 2 && t >= KEYS[i + 1].p) i++;
   const a = KEYS[i];
   const b = KEYS[i + 1];
   const raw = clamp01((t - a.p) / Math.max(0.0001, b.p - a.p));
