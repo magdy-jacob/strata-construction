@@ -678,12 +678,12 @@ function makeBuilding(lowPower: boolean) {
   const spandrel = mat({ color: "#2b2e33", roughness: 0.42, metalness: 0.65, envMapIntensity: 1.2 });
   const mullion = mat({ color: "#22262b", roughness: 0.35, metalness: 0.8, envMapIntensity: 1.4 });
   const glass = new THREE.MeshPhysicalMaterial({
-    color: "#7fa3b8",
-    roughness: 0.05,
+    color: "#5d7c90",
+    roughness: 0.08,
     metalness: 0.0,
     transparent: true,
-    opacity: 0.3,
-    envMapIntensity: 2.2,
+    opacity: 0.44,
+    envMapIntensity: 1.15,
     clearcoat: 1,
     clearcoatRoughness: 0.05,
     side: THREE.DoubleSide,
@@ -793,23 +793,63 @@ function makeBuilding(lowPower: boolean) {
     frontFacades.push(frontFacade);
     backFacades.push(backFacade);
 
-    // at dusk most floors are lit from inside; a few stay dark so the tower
-    // does not read as a uniform grid of windows
-    const lit = (i * 7 + 3) % 10 < 7;
-    if (lit) {
-      const glowPlane = new THREE.Mesh(
-        new THREE.PlaneGeometry(W - 1.5, D - 1.5),
-        new THREE.MeshBasicMaterial({ color: "#ffb067", transparent: true, opacity: 0.5, side: THREE.DoubleSide })
-      );
-      glowPlane.rotation.x = Math.PI / 2;
-      glowPlane.position.y = FLOOR_H - 0.14;
-      floor.add(glowPlane);
-      const inner = new THREE.Mesh(
-        new THREE.BoxGeometry(W - 1.0, colH - 0.5, D - 1.0),
-        new THREE.MeshBasicMaterial({ color: "#ff9f52", transparent: true, opacity: 0.13 })
-      );
-      inner.position.y = 0.36 + colH / 2;
-      floor.add(inner);
+    // at dusk the tower is the warmest thing in the picture: individual lit
+    // windows in the same amber as the neighbouring blocks, not whole floors
+    {
+      const litCols = ["#ffd9a6", "#ffcf95", "#ffc98a", "#ffe0b6", "#f2b978"];
+      const quads: THREE.BufferGeometry[] = [];
+      let seed = i * 977 + 13;
+      const rnd = () => {
+        seed = (seed * 16807) % 2147483647;
+        return seed / 2147483647;
+      };
+      const inset = 0.18;
+      for (const f of [
+        { axis: 0 as const, sign: 1 as const },
+        { axis: 0 as const, sign: -1 as const },
+        { axis: 1 as const, sign: 1 as const },
+        { axis: 1 as const, sign: -1 as const },
+      ]) {
+        const span = f.axis === 0 ? W : D;
+        const bays = 5;
+        const bay = (span - 0.5) / bays;
+        for (let b = 0; b < bays; b++) {
+          if (rnd() > 0.6) continue;
+          const wq = bay * (0.5 + rnd() * 0.28);
+          const hq = (gy1 - gy0) * (0.45 + rnd() * 0.35);
+          const offset = -span / 2 + 0.25 + bay * (b + 0.5);
+          const g = new THREE.PlaneGeometry(wq, hq);
+          const col = new THREE.Color(litCols[Math.floor(rnd() * litCols.length)]);
+          col.multiplyScalar(0.8 + rnd() * 0.55);
+          const n = g.attributes.position.count;
+          const colors = new Float32Array(n * 3);
+          for (let k = 0; k < n; k++) {
+            colors[k * 3] = col.r;
+            colors[k * 3 + 1] = col.g;
+            colors[k * 3 + 2] = col.b;
+          }
+          g.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+          const m = new THREE.Matrix4();
+          if (f.axis === 0) {
+            m.makeTranslation(offset, (gy0 + gy1) / 2, f.sign * (D / 2 - inset));
+            if (f.sign < 0) m.multiply(new THREE.Matrix4().makeRotationY(Math.PI));
+          } else {
+            m.makeTranslation(f.sign * (W / 2 - inset), (gy0 + gy1) / 2, offset);
+            m.multiply(new THREE.Matrix4().makeRotationY(f.sign > 0 ? -Math.PI / 2 : Math.PI / 2));
+          }
+          g.applyMatrix4(m);
+          quads.push(g);
+        }
+      }
+      if (quads.length) {
+        const litMesh = new THREE.Mesh(
+          mergeGeometries(quads),
+          new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, toneMapped: false })
+        );
+        litMesh.castShadow = false;
+        litMesh.receiveShadow = false;
+        floor.add(litMesh);
+      }
     }
 
     // every level is fitted to the same standard; the palette and the
