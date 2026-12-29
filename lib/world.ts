@@ -391,6 +391,21 @@ function contactShadowTexture() {
 }
 
 // side silhouette: long bonnet, a low roof set back, a short tail
+
+// pinch an extruded body in plan and section so the flanks have tumblehome and
+// the nose and tail draw in, instead of a slab with vertical sides
+function taperWidth(geo: THREE.BufferGeometry, fn: (x: number, y: number) => number) {
+  const pos = geo.attributes.position as THREE.BufferAttribute;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    pos.setZ(i, pos.getZ(i) * fn(x, y));
+  }
+  pos.needsUpdate = true;
+  geo.computeVertexNormals();
+  return geo;
+}
+
 function carBodyGeometry(len: number, width: number, h: number, ride: number) {
   const L = len / 2;
   const s = new THREE.Shape();
@@ -400,22 +415,28 @@ function carBodyGeometry(len: number, width: number, h: number, ride: number) {
   s.lineTo(L - 0.02, h * 0.52);
   s.quadraticCurveTo(L - 0.06, h * 0.82, L - 0.55, h * 0.86);
   s.lineTo(L * 0.3, h * 0.97);
-  s.lineTo(-L * 0.34, h);
-  s.lineTo(-L + 0.5, h * 0.95);
-  s.quadraticCurveTo(-L, h * 0.88, -L, h * 0.6);
+  s.lineTo(-L * 0.36, h);
+  s.lineTo(-L * 0.66, h * 0.97);
+  s.quadraticCurveTo(-L * 0.9, h * 0.95, -L * 0.96, h * 0.78);
+  s.lineTo(-L, h * 0.62);
   s.lineTo(-L, 0.2);
   s.quadraticCurveTo(-L, 0, -L + 0.2, 0);
   const geo = new THREE.ExtrudeGeometry(s, {
     depth: Math.max(0.2, width - 0.3),
     bevelEnabled: true,
-    bevelThickness: 0.11,
-    bevelSize: 0.11,
+    bevelThickness: 0.05,
+    bevelSize: 0.05,
     bevelSegments: 3,
     curveSegments: 10,
     steps: 1,
   });
   geo.translate(0, 0, -(width - 0.3) / 2);
   geo.computeVertexNormals();
+  taperWidth(geo, (x, y) => {
+    const t = Math.min(1, Math.max(0, (y - ride) / h));
+    const plan = 1 - 0.045 * Math.pow(Math.abs(x) / L, 3);
+    return (1 - 0.19 * t) * plan;
+  });
   geo.translate(0, ride, 0);
   return geo;
 }
@@ -441,6 +462,11 @@ function carCabinGeometry(cabinLen: number, width: number, cabinH: number) {
   });
   geo.translate(0, 0, -(width - 0.42) / 2);
   geo.computeVertexNormals();
+  taperWidth(geo, (x, y) => {
+    const t = Math.min(1, Math.max(0, y / cabinH));
+    const xr = Math.abs(x) / F;
+    return (1 - 0.13 * t) * (1 - 0.07 * xr * xr);
+  });
   return geo;
 }
 
@@ -484,9 +510,9 @@ function makeCars() {
   // saloon, SUV, compact - modern proportions: long bonnet, cab set back,
   // short overhangs, big wheels
   const specs = [
-    { len: 4.86, width: 1.9, h: 0.62, cabinLen: 2.3, cabinH: 0.44, wheelR: 0.37, ride: 0.32 },
-    { len: 4.94, width: 1.99, h: 0.8, cabinLen: 2.6, cabinH: 0.56, wheelR: 0.43, ride: 0.4 },
-    { len: 4.24, width: 1.83, h: 0.6, cabinLen: 2.05, cabinH: 0.42, wheelR: 0.35, ride: 0.31 },
+    { len: 4.86, width: 1.9, h: 0.66, cabinLen: 2.15, cabinH: 0.46, wheelR: 0.4, ride: 0.3 },
+    { len: 4.94, width: 1.99, h: 0.84, cabinLen: 2.45, cabinH: 0.58, wheelR: 0.46, ride: 0.38 },
+    { len: 4.24, width: 1.83, h: 0.63, cabinLen: 1.95, cabinH: 0.44, wheelR: 0.38, ride: 0.29 },
   ];
 
   const wheelFor = (r: number) => {
@@ -495,12 +521,12 @@ function makeCars() {
     t.rotation.x = Math.PI / 2;
     t.castShadow = true;
     g.add(t);
-    const disc = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.68, r * 0.68, 0.26, 20), rimMat);
+    const disc = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.58, r * 0.58, 0.26, 22), rimMat);
     disc.rotation.x = Math.PI / 2;
     g.add(disc);
     const spokes: THREE.BufferGeometry[] = [];
     for (let i = 0; i < 5; i++) {
-      const s = new THREE.BoxGeometry(r * 1.1, r * 0.13, 0.27);
+      const s = new THREE.BoxGeometry(r * 0.95, r * 0.1, 0.27);
       s.rotateZ((i / 5) * Math.PI * 2);
       spokes.push(s);
     }
@@ -537,28 +563,29 @@ function makeCars() {
     sill.position.set(0, ride + 0.02, 0);
     g.add(sill);
 
+    const cabX = -len * 0.01;
     const cabin = new THREE.Mesh(carCabinGeometry(cabinLen, width, cabinH), glass);
-    cabin.position.set(len * 0.04, ride + h - 0.02, 0);
+    cabin.position.set(cabX, ride + h - 0.02, 0);
     cabin.castShadow = false;
     g.add(cabin);
 
     // gloss-black pillars and a body-colour roof
-    for (const px of [len * 0.04 - cabinLen * 0.3, len * 0.04 + cabinLen * 0.32]) {
+    for (const px of [cabX - cabinLen * 0.3, cabX + cabinLen * 0.32]) {
       for (const sz of [-1, 1]) {
         const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.1, cabinH * 0.92, 0.07), trim);
         pillar.position.set(px, ride + h + cabinH * 0.5, sz * (width / 2 - 0.27));
         g.add(pillar);
       }
     }
-    const roof = new THREE.Mesh(new THREE.BoxGeometry(cabinLen * 0.5, 0.07, width - 0.46), bodyMat);
-    roof.position.set(len * 0.04 + cabinLen * 0.05, ride + h + cabinH - 0.02, 0);
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(cabinLen * 0.5, 0.08, width * 0.66), bodyMat);
+    roof.position.set(cabX + cabinLen * 0.03, ride + h + cabinH - 0.02, 0);
     roof.castShadow = false;
     g.add(roof);
 
     // mirrors
     for (const sz of [-1, 1]) {
       const mir = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.09, 0.2), trim);
-      mir.position.set(len * 0.04 + cabinLen * 0.44, ride + h + cabinH * 0.3, sz * (width / 2 + 0.04));
+      mir.position.set(cabX + cabinLen * 0.46, ride + h + cabinH * 0.32, sz * (width / 2 + 0.03));
       g.add(mir);
     }
 
@@ -566,16 +593,24 @@ function makeCars() {
     for (const sx of [-1, 1]) {
       for (const sz of [-1, 1]) {
         const wx = sx * (len / 2 - wheelR - 0.3);
-        const wz = sz * (width / 2 - 0.07);
+        const wz = sz * (width / 2 - 0.02);
         const wheel = wheelFor(wheelR);
         wheel.position.set(wx, wheelR, wz);
         g.add(wheel);
-        const arch = new THREE.Mesh(new THREE.CylinderGeometry(wheelR * 1.12, wheelR * 1.12, 0.06, 16, 1, true), trim);
+        const arch = new THREE.Mesh(new THREE.CylinderGeometry(wheelR * 1.08, wheelR * 1.08, 0.05, 18, 1, true), trim);
         arch.rotation.x = Math.PI / 2;
         arch.position.set(wx, wheelR, wz + sz * 0.02);
         g.add(arch);
       }
     }
+
+    // door shut lines and a bright belt strip along the base of the glass
+    const crease = new THREE.Mesh(new THREE.BoxGeometry(len * 0.62, 0.022, width + 0.006), trim);
+    crease.position.set(0.1, ride + h * 0.72, 0);
+    g.add(crease);
+    const belt = new THREE.Mesh(new THREE.BoxGeometry(cabinLen * 0.92, 0.028, width * 0.72), chrome);
+    belt.position.set(cabX, ride + h + 0.005, 0);
+    g.add(belt);
 
     // front end: slim LED signature, wide grille, lower intake
     for (const sz of [-1, 1]) {
@@ -893,11 +928,14 @@ function fitPortalFloor(floor: THREE.Group, lowPower: boolean) {
   bx(solid, 1.2, 2.0, 0.55, -5.5, 1.4, -4.4, "#8a6a45");
 
   // kitchen (right): counter run, fridge, island
-  bx(solid, 0.62, 0.86, 3.6, 5.85, 0.83, -3.6, "#c8c2b6");
+  bx(solid, 0.62, 0.86, 3.6, 5.85, 0.83, -3.6, "#b9b3a6");
+  bx(solid, 0.7, 0.06, 3.7, 5.85, 1.29, -3.6, "#eae4d8");
+  bx(solid, 0.06, 0.5, 3.7, 6.12, 1.56, -3.6, "#dfd7c8");
   bx(solid, 0.34, 0.5, 3.6, 5.9, 2.06, -3.6, "#8a6a45");
   bx(solid, 0.7, 1.85, 0.7, 5.7, 1.32, -5.6, "#8b9098");
   bx(solid, 1.5, 0.86, 0.75, 3.6, 0.83, -3.0, "#8a6a45");
   bx(solid, 1.7, 0.07, 0.9, 3.4, 0.76, -1.9, "#8a6a45");
+  bx(solid, 1.8, 0.06, 1.0, 3.4, 0.82, -1.9, "#eae4d8");
   for (const dz of [-0.3, 0.3]) {
     bx(solid, 0.42, 0.06, 0.42, 2.9, 0.45, -1.9 + dz, "#8d7f6d");
     bx(solid, 0.42, 0.42, 0.06, 2.9, 0.68, -1.9 + dz, "#8d7f6d");
@@ -960,12 +998,15 @@ function fitPortalFloor(floor: THREE.Group, lowPower: boolean) {
   floor.add(glow);
 
   if (!lowPower) {
-    const warm = new THREE.PointLight(0xffe0bb, 17, 14, 2);
+    const warm = new THREE.PointLight(0xffe0bb, 26, 16, 2);
     warm.position.set(-3.2, FLOOR_H - 0.6, -2.4);
     floor.add(warm);
-    const hall = new THREE.PointLight(0xffe6c8, 12, 12, 2);
+    const hall = new THREE.PointLight(0xffe6c8, 18, 14, 2);
     hall.position.set(0, FLOOR_H - 0.6, 2.8);
     floor.add(hall);
+    const kitchen = new THREE.PointLight(0xffe8cc, 20, 12, 2);
+    kitchen.position.set(3.9, FLOOR_H - 0.5, -3.2);
+    floor.add(kitchen);
   }
 }
 
@@ -1765,11 +1806,11 @@ const KEYS: Key[] = [
   { p: 0.7, pos: [8, 28.6, 22], look: [0, 27.0, 4] },
   { p: 0.735, pos: [1.2, 27.35, 11], look: [0, 27.2, 2] },
   { p: 0.765, pos: [0, 27.3, 3.2], look: [0, 27.2, -2] },
-  { p: 0.795, pos: [-2.6, 27.4, 2.2], look: [-4.4, 26.9, -2.2] },
+  { p: 0.795, pos: [-1.2, 27.45, 1.2], look: [-4.6, 26.9, -1.4] },
   { p: 0.83, pos: [-2.4, 27.45, 2.4], look: [-4.6, 26.8, -2.4] },
   { p: 0.862, pos: [-2.3, 27.45, -3.9], look: [-4.6, 26.85, -5.3] },
   { p: 0.888, pos: [-0.6, 27.4, -3.6], look: [4.4, 26.9, -3.9] },
-  { p: 0.912, pos: [2.1, 27.45, -1.5], look: [4.7, 26.8, -4.2] },
+  { p: 0.912, pos: [2.2, 27.45, -5.1], look: [4.7, 26.85, -2.6] },
   { p: 0.938, pos: [0.3, 27.45, -4.4], look: [0.1, 27.5, -26] },
   { p: 0.965, pos: [-42, 50, -60], look: [0, 27, 0] },
   { p: 1.0, pos: [-62, 66, -78], look: [0, 22, 0] },
