@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { buildFromProgress, walkStore, PORTAL_FLOOR } from "./store";
 import { buildApartment } from "./apartment";
-import { planFor, type Plan } from "./plans";
+import { planFor, type Plan, type Rect } from "./plans";
 import { premiumCamera } from "./premium";
 
 export const FLOORS = 20;
@@ -1762,8 +1762,13 @@ function keysFor(plan: Plan, floor: number): Key[] {
       };
       const mx = (prev.pos[0] + stop.pos[0]) / 2;
       const mz = (prev.pos[1] + stop.pos[1]) / 2;
-      const hx = Math.max(plan.hall.x0 + 0.45, Math.min(plan.hall.x1 - 0.45, mx));
-      const hz = Math.max(plan.hall.z0 + 0.45, Math.min(plan.hall.z1 - 0.45, mz));
+      // walk the hall down its middle. At 45 cm off the wall the lens fills
+      // with wall at a grazing angle for the whole crossing, which is what the
+      // blank frames in the sheet are: a camera hugging a wall it never enters.
+      const mx2 = Math.max(0.45, Math.min(1.0, (plan.hall.x1 - plan.hall.x0) / 2 - 0.25));
+      const mz2 = Math.max(0.45, Math.min(1.0, (plan.hall.z1 - plan.hall.z0) / 2 - 0.25));
+      const hx = Math.max(plan.hall.x0 + mx2, Math.min(plan.hall.x1 - mx2, mx));
+      const hz = Math.max(plan.hall.z0 + mz2, Math.min(plan.hall.z1 - mz2, mz));
       // the doorway is a narrow gap in the wall, so the camera has to cross it
       // square on: two points on the door's centre line, one either side of the
       // wall. A single diagonal from room to hall clips the wall beside it.
@@ -1771,6 +1776,13 @@ function keysFor(plan: Plan, floor: number): Key[] {
       const outOut = doorOf(a, prev.pos, -0.35);
       const inOut = doorOf(b, stop.pos, -0.35);
       const inIn = doorOf(b, stop.pos, 0.35);
+      // line up on the opening from a metre back inside the room before going
+      // through it. Cutting straight from a stop to the doorway drags the lens
+      // across the face of the door wall, off the opening, and the frame fills
+      // with masonry for the beat it takes to cross.
+      const outAim = doorOf(a, prev.pos, 1.25);
+      cursor += move * unit * 0.15;
+      keys.push({ p: cursor, pos: [outAim[0], y, outAim[1]], look: [outOut[0], y - 0.1, outOut[1]] });
       cursor += move * unit * 0.15;
       keys.push({ p: cursor, pos: [outIn[0], y, outIn[1]], look: [outOut[0], y - 0.1, outOut[1]] });
       cursor += move * unit * 0.15;
@@ -1781,6 +1793,9 @@ function keysFor(plan: Plan, floor: number): Key[] {
       keys.push({ p: cursor, pos: [inOut[0], y, inOut[1]], look: [inIn[0], y - 0.1, inIn[1]] });
       cursor += move * unit * 0.15;
       keys.push({ p: cursor, pos: [inIn[0], y, inIn[1]], look: [sp[0], y - 0.2, sp[2]] });
+      const inAim = doorOf(b, stop.pos, 1.25);
+      cursor += move * unit * 0.15;
+      keys.push({ p: cursor, pos: [inAim[0], y, inAim[1]], look: [sp[0], y - 0.2, sp[2]] });
       cursor += move * unit * 0.2;
       keys.push({ p: cursor, pos: sp, look: sl });
     } else {
@@ -1867,7 +1882,79 @@ function keysFor(plan: Plan, floor: number): Key[] {
     k.look = [midX, k.look[1], midZ];
   }
 
-  return keys;
+  return clearWalls(keys, plan);
+}
+
+// Keep the lens off the walls along the whole move, not just at the stops: the
+// path is a straight line between two keys, and in a small room that line hugs
+// the wall, so the frame fills with masonry for a beat even though both keys
+// are fine. Subdivide each segment, push any point closer than 0.6 m to a wall
+// out towards the middle of its room, and leave the doorway crossings alone.
+function clearWalls(keys: Key[], plan: Plan): Key[] {
+  const rects = [
+    ...plan.rooms.map((r) => ({ rect: r.rect, door: r.door as string | undefined })),
+    { rect: plan.hall, door: undefined },
+  ];
+  const atDoor = (r: { rect: Rect; door?: string }, x: number, z: number) => {
+    if (!r.door) return false;
+    const { x0, x1, z0, z1 } = r.rect;
+    const midX = (x0 + x1) / 2;
+    const midZ = (z0 + z1) / 2;
+    switch (r.door) {
+      case "front":
+        return Math.abs(z - z1) < 0.5 && Math.abs(x - midX) < 0.45;
+      case "back":
+        return Math.abs(z - z0) < 0.5 && Math.abs(x - midX) < 0.45;
+      case "left":
+        return Math.abs(x - x0) < 0.5 && Math.abs(z - midZ) < 0.45;
+      default:
+        return Math.abs(x - x1) < 0.5 && Math.abs(z - midZ) < 0.45;
+    }
+  };
+  const fix = (pos: [number, number, number]): [number, number, number] => {
+    const x = pos[0];
+    const z = pos[2];
+    const r = rects.find((rr) => x >= rr.rect.x0 && x <= rr.rect.x1 && z >= rr.rect.z0 && z <= rr.rect.z1);
+    if (!r || atDoor(r, x, z)) return pos;
+    const { x0, x1, z0, z1 } = r.rect;
+    const clear = Math.min(x - x0, x1 - x, z - z0, z1 - z);
+    if (clear >= 0.6) return pos;
+    const cx = (x0 + x1) / 2;
+    const cz = (z0 + z1) / 2;
+    const d = Math.hypot(cx - x, cz - z);
+    if (d < 0.05) return pos;
+    const push = Math.min(d, 0.6 - clear + 0.05);
+    return [x + ((cx - x) / d) * push, pos[1], z + ((cz - z) / d) * push];
+  };
+  const out: Key[] = [];
+  for (let i = 0; i < keys.length - 1; i++) {
+    const a = keys[i];
+    const b = keys[i + 1];
+    const inWalk = a.p >= WALK_FROM && b.p <= WALK_TO;
+    if (!inWalk) {
+      out.push(a);
+      continue;
+    }
+    out.push({ p: a.p, pos: fix(a.pos), look: a.look });
+    for (let s = 1; s < 4; s++) {
+      const t = s / 4;
+      out.push({
+        p: a.p + (b.p - a.p) * t,
+        pos: fix([
+          a.pos[0] + (b.pos[0] - a.pos[0]) * t,
+          a.pos[1] + (b.pos[1] - a.pos[1]) * t,
+          a.pos[2] + (b.pos[2] - a.pos[2]) * t,
+        ]),
+        look: [
+          a.look[0] + (b.look[0] - a.look[0]) * t,
+          a.look[1] + (b.look[1] - a.look[1]) * t,
+          a.look[2] + (b.look[2] - a.look[2]) * t,
+        ],
+      });
+    }
+  }
+  out.push(keys[keys.length - 1]);
+  return out;
 }
 
 const vPos = new THREE.Vector3();

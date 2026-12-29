@@ -347,6 +347,24 @@ function bathKit({ out, emis, p, v, hw, hd, doorLocal }: KitArgs) {
     const d = nz !== 0 ? 0.03 : hd * 2 - 0.03;
     bx(out, w, tileTop - 0.45, d, wx, 0.45 + (tileTop - 0.45) / 2, wz, wallTile);
     bx(out, w + 0.005, 0.12, d + 0.005, wx, 1.15, wz, bandTile);
+    // joints, so the wall reads as tiled rather than painted: half-metre
+    // courses down each wall and one horizontal course above the dado. Without
+    // these the wall tile is a flat colour at the size he looks at it.
+    const g = 0.014;
+    const gy = 0.45 + (tileTop - 0.45) / 2;
+    const gh = tileTop - 0.45;
+    const off = 0.008;
+    if (nz !== 0) {
+      for (let s2 = -hw + 0.5; s2 < hw - 0.1; s2 += 0.5) {
+        bx(out, g, gh, g, s2, gy, wz - nz * off, bandTile);
+      }
+      bx(out, hw * 2 - 0.03, g, g, 0, 1.72, wz - nz * off, bandTile);
+    } else {
+      for (let s2 = -hd + 0.5; s2 < hd - 0.1; s2 += 0.5) {
+        bx(out, g, gh, g, wx - nx * off, gy, s2, bandTile);
+      }
+      bx(out, g, g, hd * 2 - 0.03, wx - nx * off, 1.72, 0, bandTile);
+    }
   }
   // grout lines on the floor, laid in both directions
   for (let i = -2; i <= 2; i++) {
