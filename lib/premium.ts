@@ -114,7 +114,7 @@ export function premiumCamera(room: Room): { pos: [number, number, number]; look
   };
 }
 
-export function buildPremiumLiving(room: Room, wallColor: string) {
+export function buildPremiumLiving(room: Room, wallColor: string, detailed = true) {
   const g = new THREE.Group();
   const W = room.rect.x1 - room.rect.x0;
   const D = room.rect.z1 - room.rect.z0;
@@ -504,6 +504,10 @@ export function buildPremiumLiving(room: Room, wallColor: string) {
   contact(plantX, plantZ, 1.0, 1.0);
 
   // ---------------------------------------------------------------- lighting
+  // only the room being walked pays for a sun, its shadow map and the local
+  // light rig; twenty copies would blow the picture out and the frame rate
+  if (!detailed) return g;
+
   // the sun comes in through the glazed end and rakes across the right wall
   const sun = new THREE.DirectionalLight("#ffc089", 3.8);
   sun.position.set(-hx - 4.5, floorY + 1.55, -hz - 2.5);
@@ -536,6 +540,12 @@ export function buildPremiumLiving(room: Room, wallColor: string) {
   g.add(sofaLight);
   g.add(sofaLight.target);
   g.add(new THREE.HemisphereLight("#e6eefc", "#b08a63", 0.5));
+  // the media wall faces away from the sun, so give the slats their own wash or
+  // the panel reads as black bars at a glance
+  const mediaWash = new THREE.PointLight("#ffdcb6", 4.5, 4.2, 2);
+  mediaWash.position.set(0, floorY + 1.5, -hz + 1.35);
+  g.add(mediaWash);
+
   const fill = new THREE.PointLight("#ffe3c4", 3, 9, 2);
   fill.position.set(-0.4, floorY + 2.35, hz - 1.3);
   g.add(fill);

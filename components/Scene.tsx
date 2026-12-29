@@ -36,6 +36,9 @@ export default function Scene() {
     renderer.shadowMap.enabled = !isMobile;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     host.appendChild(renderer.domElement);
+    // ?info=1 exposes the draw-call and triangle counts so the cost of the
+    // twenty floors can be measured instead of guessed at
+    if (params.has("info")) (window as unknown as { __info: THREE.WebGLInfo }).__info = renderer.info;
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color("#08080a");

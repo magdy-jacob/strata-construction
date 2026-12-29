@@ -506,7 +506,8 @@ export function buildApartment(plan: Plan, index: number, lowPower: boolean): TH
   // side by side comparison.
   const premiumOff =
     typeof window !== "undefined" && new URLSearchParams(window.location.search).get("premium") === "0";
-  const premium = index === 0 && !premiumOff ? plan.rooms.find((r) => r.kind === "living") ?? null : null;
+  const premiumRooms = premiumOff ? [] : plan.rooms.filter((r) => r.kind === "living");
+  const premium = premiumRooms[0] ?? null;
   const group = new THREE.Group();
   const solid: GeoBag = [];
   const emis: GeoBag = [];
@@ -517,10 +518,10 @@ export function buildApartment(plan: Plan, index: number, lowPower: boolean): TH
   bx(solid, PLATE, 0.07, PLATE, 0, 0.4, 0, p.plate);
 
   hallWalls(solid, plan, p.wall);
-  for (const room of plan.rooms) if (room !== premium) roomWalls(solid, room, p.wallWarm);
+  for (const room of plan.rooms) if (!premiumRooms.includes(room)) roomWalls(solid, room, p.wallWarm);
 
   for (const room of plan.rooms) {
-    if (room === premium) continue;
+    if (premiumRooms.includes(room)) continue;
     const r = room.rect;
     const hw = (r.x1 - r.x0) / 2;
     const hd = (r.z1 - r.z0) / 2;
@@ -552,7 +553,7 @@ export function buildApartment(plan: Plan, index: number, lowPower: boolean): TH
 
   hallFurniture(solid, emis, plan, p, v);
 
-  if (premium) group.add(buildPremiumLiving(premium, p.wall));
+  for (const room of premiumRooms) group.add(buildPremiumLiving(room, p.wall, index === 0));
 
   // skirting along every interior wall, so no wall reads as a bare panel
   const skirt = (x0: number, z0: number, x1: number, z1: number) => {

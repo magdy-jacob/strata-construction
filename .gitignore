@@ -5,3 +5,7 @@ out
 *.log
 .env*
 *.tsbuildinfo
+
+# local render harnesses, never shipped
+premium.tmp.mjs
+info.tmp.mjs
