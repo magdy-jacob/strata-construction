@@ -20,7 +20,7 @@ export default function Scene() {
     const isMobile = window.matchMedia("(max-width: 820px)").matches;
     const params = new URLSearchParams(location.search);
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches || params.has("static");
-    const pOverride = params.has("p") ? Number(params.get("p")) : NaN;
+    let pOverride = params.has("p") ? Number(params.get("p")) : NaN;
 
     const renderer = new THREE.WebGLRenderer({
       antialias: !isMobile,
@@ -100,7 +100,8 @@ export default function Scene() {
 
       world.update(p, t);
       composer.render();
-      (window as unknown as { __progress?: number }).__progress = p;
+      (window as unknown as { __progress?: number; __setP?: (v: number) => void }).__progress = p;
+      (window as unknown as { __setP?: (v: number) => void }).__setP = (v: number) => { pOverride = v; };
 
       if (first) {
         first = false;

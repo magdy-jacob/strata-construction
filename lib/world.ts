@@ -867,7 +867,7 @@ function fitPortalFloor(floor: THREE.Group, lowPower: boolean) {
   const tv = new THREE.PlaneGeometry(2.2, 1.25);
   tv.rotateY(Math.PI / 2);
   tv.translate(-5.98, 1.9, -2.0);
-  emis.push(tv);
+  const tvGeo = tv;
 
   // bedroom (left, rear): bed, wardrobe, nightstand
   bx(solid, 1.6, 0.3, 1.95, -3.6, 0.54, -4.9, "#6f5236");
@@ -919,6 +919,19 @@ function fitPortalFloor(floor: THREE.Group, lowPower: boolean) {
   body.receiveShadow = false;
   floor.add(body);
 
+  const screen = new THREE.Mesh(
+    tv,
+    new THREE.MeshStandardMaterial({
+      color: "#0e141a",
+      emissive: new THREE.Color("#2b4a5e"),
+      emissiveIntensity: 0.5,
+      roughness: 0.32,
+      metalness: 0.25,
+      side: THREE.DoubleSide,
+    })
+  );
+  floor.add(screen);
+
   const glow = new THREE.Mesh(
     mergeGeometries(emis),
     new THREE.MeshStandardMaterial({
@@ -933,10 +946,10 @@ function fitPortalFloor(floor: THREE.Group, lowPower: boolean) {
   floor.add(glow);
 
   if (!lowPower) {
-    const warm = new THREE.PointLight(0xffe0bb, 22, 14, 2);
+    const warm = new THREE.PointLight(0xffe0bb, 11, 13, 2);
     warm.position.set(-3.2, FLOOR_H - 0.6, -2.4);
     floor.add(warm);
-    const hall = new THREE.PointLight(0xffe6c8, 14, 12, 2);
+    const hall = new THREE.PointLight(0xffe6c8, 9, 12, 2);
     hall.position.set(0, FLOOR_H - 0.6, 2.8);
     floor.add(hall);
   }
@@ -1739,10 +1752,10 @@ const KEYS: Key[] = [
   { p: 0.735, pos: [1.2, 27.35, 11], look: [0, 27.2, 2] },
   { p: 0.765, pos: [0, 27.3, 3.2], look: [0, 27.2, -2] },
   { p: 0.795, pos: [-1.1, 27.3, -1.2], look: [-4.4, 27.2, -2.6] },
-  { p: 0.83, pos: [-2.6, 27.3, -2.3], look: [-2.5, 27.2, -4.6] },
-  { p: 0.862, pos: [-3.4, 27.3, -4.6], look: [-5.0, 27.2, -5.3] },
-  { p: 0.888, pos: [-2.4, 27.3, -4.5], look: [0.8, 27.2, -1.8] },
-  { p: 0.912, pos: [0.2, 27.3, -1.3], look: [0.3, 27.3, -6.4] },
+  { p: 0.83, pos: [-2.9, 27.3, -0.6], look: [-5.6, 27.05, -2.6] },
+  { p: 0.862, pos: [-2.2, 27.3, -4.2], look: [-4.6, 27.1, -5.4] },
+  { p: 0.888, pos: [-0.9, 27.3, -3.2], look: [4.6, 27.15, -3.4] },
+  { p: 0.912, pos: [1.6, 27.3, -2.6], look: [5.9, 27.1, -3.6] },
   { p: 0.938, pos: [0.2, 27.35, -5.9], look: [0, 27.6, -26] },
   { p: 0.965, pos: [-42, 50, -60], look: [0, 27, 0] },
   { p: 1.0, pos: [-62, 66, -78], look: [0, 22, 0] },
