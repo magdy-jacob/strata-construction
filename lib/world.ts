@@ -178,46 +178,170 @@ function makeGround() {
   apron.receiveShadow = true;
   group.add(apron);
 
-  // green areas
-  const grass = mat({ color: "#2c4a2c", roughness: 1 });
-  const grassDark = mat({ color: "#233c24", roughness: 1 });
-  const lawns: Array<[number, number, number, number]> = [
-    [-34, -22, 40, 26],
-    [30, -20, 34, 22],
-    [-46, 12, 26, 18],
-    [46, 16, 30, 16],
+  // garden: shaped beds, a paved path, hedges and four tree species
+  const grass = mat({ color: "#33502f", roughness: 1 });
+  const grassDark = mat({ color: "#27411f", roughness: 1 });
+  const paving = mat({ color: "#8d8779", roughness: 0.92 });
+  const hedgeMat = mat({ color: "#2b4426", roughness: 1 });
+  const trunkMat = mat({ color: "#4a3527", roughness: 0.95 });
+
+  const roundedBed = (w: number, d: number, r: number) => {
+    const s = new THREE.Shape();
+    const hw = w / 2;
+    const hd = d / 2;
+    s.moveTo(-hw + r, -hd);
+    s.lineTo(hw - r, -hd);
+    s.quadraticCurveTo(hw, -hd, hw, -hd + r);
+    s.lineTo(hw, hd - r);
+    s.quadraticCurveTo(hw, hd, hw - r, hd);
+    s.lineTo(-hw + r, hd);
+    s.quadraticCurveTo(-hw, hd, -hw, hd - r);
+    s.lineTo(-hw, -hd + r);
+    s.quadraticCurveTo(-hw, -hd, -hw + r, -hd);
+    return s;
+  };
+
+  const beds: Array<[number, number, number, number, number]> = [
+    [-30, -20, 34, 22, 5],
+    [28, -20, 30, 20, 4],
+    [-44, 10, 24, 16, 4],
+    [44, 14, 26, 15, 4],
+    [-16, 16, 18, 9, 3],
+    [18, 16, 16, 8, 3],
+    [-52, -34, 20, 14, 4],
+    [54, -32, 18, 12, 4],
   ];
-  lawns.forEach(([x, z, w, d], i) => {
-    const lawn = new THREE.Mesh(new THREE.PlaneGeometry(w, d), i % 2 ? grassDark : grass);
+  beds.forEach(([x, z, w, d, r], i) => {
+    const geo = new THREE.ShapeGeometry(roundedBed(w, d, r), 8);
+    const lawn = new THREE.Mesh(geo, i % 2 ? grassDark : grass);
     lawn.rotation.x = -Math.PI / 2;
     lawn.position.set(x, 0.05, z);
     lawn.receiveShadow = true;
     group.add(lawn);
   });
 
-  // trees
-  const trunk = mat({ color: "#4a3527", roughness: 0.95 });
-  const leafA = mat({ color: "#375c33", roughness: 0.9 });
-  const leafB = mat({ color: "#2c4b2b", roughness: 0.9 });
-  const treeSpots: Array<[number, number]> = [
-    [-30, -20], [-18, -30], [-4, -26], [10, -30], [24, -22], [38, -26],
-    [-42, 10], [-34, 18], [34, 14], [44, 22], [-52, 26], [56, 30],
-    [-8, 12], [14, 10],
+  // paved path from the street to the tower entrance, and a cross path
+  const pathParts: THREE.BufferGeometry[] = [];
+  for (let z = 6; z <= 22; z += 4) {
+    const g = new THREE.PlaneGeometry(4.2, 3.6);
+    g.rotateX(-Math.PI / 2);
+    g.translate(0, 0.055, z);
+    pathParts.push(g);
+  }
+  for (let x = -22; x <= 22; x += 4.4) {
+    const g = new THREE.PlaneGeometry(4.0, 3.0);
+    g.rotateX(-Math.PI / 2);
+    g.translate(x, 0.055, 14);
+    pathParts.push(g);
+  }
+  const path = new THREE.Mesh(mergeGeometries(pathParts), paving);
+  path.receiveShadow = true;
+  path.castShadow = false;
+  group.add(path);
+
+  // hedges bounding the beds
+  const hedges: THREE.BufferGeometry[] = [];
+  const hedgeRuns: Array<[number, number, number, number]> = [
+    [-30, -31.5, 30, 1.1],
+    [-30, -8.5, 30, 1.1],
+    [28, -30.5, 26, 1.1],
+    [-44, 2.2, 22, 1.1],
+    [44, 6.4, 24, 1.1],
+    [-52, -40.5, 18, 1.0],
   ];
-  treeSpots.forEach(([x, z], i) => {
-    const g = new THREE.Group();
-    const h = 3.2 + (i % 3) * 0.7;
-    const t = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, h, 6), trunk);
-    t.position.y = h / 2;
-    t.castShadow = true;
-    g.add(t);
-    const crown = new THREE.Mesh(new THREE.SphereGeometry(1.5 + (i % 4) * 0.2, 10, 8), i % 2 ? leafA : leafB);
-    crown.position.y = h + 0.7;
-    crown.scale.set(1, 0.85, 1);
-    crown.castShadow = true;
-    g.add(crown);
-    g.position.set(x, 0, z);
-    group.add(g);
+  hedgeRuns.forEach(([x, z, w, d]) => {
+    const g = new THREE.BoxGeometry(w, 1.0, d);
+    g.translate(x, 0.5, z);
+    hedges.push(g);
+  });
+  const hedgeMesh = new THREE.Mesh(mergeGeometries(hedges), hedgeMat);
+  hedgeMesh.castShadow = false;
+  hedgeMesh.receiveShadow = true;
+  group.add(hedgeMesh);
+
+  // four tree species so the planting does not repeat
+  type Species = "broadleaf" | "pine" | "poplar" | "shrub";
+  const leafMats: Record<Species, THREE.Material> = {
+    broadleaf: mat({ color: "#3f6338", roughness: 0.9 }),
+    pine: mat({ color: "#2a4630", roughness: 0.95 }),
+    poplar: mat({ color: "#4a6b39", roughness: 0.9 }),
+    shrub: mat({ color: "#35502c", roughness: 1 }),
+  };
+  const crowns: Record<Species, THREE.BufferGeometry[]> = {
+    broadleaf: [], pine: [], poplar: [], shrub: [],
+  };
+  const trunks: THREE.BufferGeometry[] = [];
+
+  const plant: Array<[number, number, Species, number]> = [
+    [-38, -26, "broadleaf", 1.1], [-26, -14, "pine", 1.25], [-16, -26, "broadleaf", 0.95],
+    [-6, -30, "poplar", 1.1], [4, -27, "broadleaf", 1.05], [14, -30, "pine", 1.2],
+    [24, -26, "broadleaf", 1.0], [36, -24, "shrub", 1.0],
+    [24, -14, "poplar", 1.05], [34, -18, "broadleaf", 0.95],
+    [-46, 6, "broadleaf", 1.1], [-40, 14, "pine", 1.15], [-52, 12, "poplar", 1.0],
+    [40, 10, "broadleaf", 1.05], [48, 16, "pine", 1.2], [56, 12, "broadleaf", 0.95],
+    [-22, 16, "poplar", 0.9], [-10, 17, "shrub", 0.9], [12, 17, "broadleaf", 0.85],
+    [24, 16, "shrub", 0.95],
+    [-56, -36, "broadleaf", 1.15], [-46, -32, "pine", 1.1],
+    [50, -34, "broadleaf", 1.05], [58, -30, "poplar", 1.0],
+    [-20, 8, "shrub", 0.8], [20, 8, "shrub", 0.8],
+  ];
+
+  plant.forEach(([x, z, kind, scale]) => {
+    const s = scale;
+    if (kind === "broadleaf") {
+      const h = 4.2 * s;
+      const t = new THREE.CylinderGeometry(0.18 * s, 0.26 * s, h, 6);
+      t.translate(x, h / 2, z);
+      trunks.push(t);
+      for (const [ox, oy, oz, r] of [
+        [0, h + 1.1 * s, 0, 1.9 * s],
+        [-0.9 * s, h + 0.5 * s, 0.5 * s, 1.3 * s],
+        [0.8 * s, h + 0.7 * s, -0.5 * s, 1.35 * s],
+      ]) {
+        const c = new THREE.SphereGeometry(r, 9, 7);
+        c.scale(1, 0.85, 1);
+        c.translate(x + ox, oy, z + oz);
+        crowns.broadleaf.push(c);
+      }
+    } else if (kind === "pine") {
+      const h = 3.4 * s;
+      const t = new THREE.CylinderGeometry(0.16 * s, 0.24 * s, h * 0.5, 6);
+      t.translate(x, h * 0.25, z);
+      trunks.push(t);
+      for (let k = 0; k < 3; k++) {
+        const cr = (2.0 - k * 0.5) * s;
+        const ch = (2.6 - k * 0.4) * s;
+        const c = new THREE.ConeGeometry(cr, ch, 8);
+        c.translate(x, h * 0.45 + k * 1.5 * s + ch / 2, z);
+        crowns.pine.push(c);
+      }
+    } else if (kind === "poplar") {
+      const h = 5.2 * s;
+      const t = new THREE.CylinderGeometry(0.15 * s, 0.22 * s, h, 6);
+      t.translate(x, h / 2, z);
+      trunks.push(t);
+      const c = new THREE.SphereGeometry(1.35 * s, 9, 8);
+      c.scale(0.72, 2.1, 0.72);
+      c.translate(x, h + 1.5 * s, z);
+      crowns.poplar.push(c);
+    } else {
+      for (const [ox, oz, r] of [[0, 0, 1.15], [0.9, 0.4, 0.8], [-0.7, -0.5, 0.9]]) {
+        const c = new THREE.SphereGeometry(r * s, 8, 6);
+        c.scale(1.15, 0.72, 1.15);
+        c.translate(x + ox * s, r * 0.6 * s, z + oz * s);
+        crowns.shrub.push(c);
+      }
+    }
+  });
+
+  const trunkMesh = new THREE.Mesh(mergeGeometries(trunks), trunkMat);
+  trunkMesh.castShadow = true;
+  group.add(trunkMesh);
+  (Object.keys(crowns) as Species[]).forEach((kind) => {
+    if (!crowns[kind].length) return;
+    const m = new THREE.Mesh(mergeGeometries(crowns[kind]), leafMats[kind]);
+    m.castShadow = true;
+    group.add(m);
   });
 
   // street lights
@@ -470,7 +594,202 @@ function makeCars() {
 
 /* -------------------------------- building ------------------------------- */
 
-function makeBuilding() {
+/* ------------------------------ floor fit-out ---------------------------- */
+
+type GeoBag = THREE.BufferGeometry[];
+
+function tinted(geo: THREE.BufferGeometry, color: string) {
+  const c = new THREE.Color(color);
+  const count = geo.getAttribute("position").count;
+  const arr = new Float32Array(count * 3);
+  for (let i = 0; i < count; i++) {
+    arr[i * 3] = c.r;
+    arr[i * 3 + 1] = c.g;
+    arr[i * 3 + 2] = c.b;
+  }
+  geo.setAttribute("color", new THREE.BufferAttribute(arr, 3));
+  return geo;
+}
+
+function bx(
+  out: GeoBag,
+  w: number,
+  h: number,
+  d: number,
+  x: number,
+  y: number,
+  z: number,
+  color: string
+) {
+  const g = new THREE.BoxGeometry(w, h, d);
+  g.translate(x, y, z);
+  out.push(tinted(g, color));
+}
+
+const FIT = {
+  wall: "#b9b1a2",
+  wallAlt: "#a9a294",
+  wood: "#8a6a45",
+  woodDark: "#6f5236",
+  fabric: "#5f6b6b",
+  fabricAlt: "#8d7f6d",
+  linen: "#e6ded0",
+  metal: "#8b9098",
+  dark: "#2f2c29",
+  stone: "#c8c2b6",
+  green: "#3d5a3a",
+  accent: "#b06a4a",
+};
+
+// one quadrant of a floor: living, bedroom, kitchen or dining
+function fitRoom(
+  kind: "living" | "bedroom" | "kitchen" | "dining",
+  out: GeoBag,
+  emis: GeoBag,
+  cx: number,
+  cz: number,
+  sx: number,
+  sz: number,
+  full: boolean
+) {
+  if (kind === "living") {
+    bx(out, 2.3, 0.4, 0.95, cx, 0.62, cz + sz * 0.85, FIT.fabric);
+    bx(out, 2.3, 0.62, 0.24, cx, 0.86, cz + sz * 1.28, FIT.fabric);
+    bx(out, 0.24, 0.52, 0.95, cx - 1.15, 0.8, cz + sz * 0.85, FIT.fabric);
+    bx(out, 0.24, 0.52, 0.95, cx + 1.15, 0.8, cz + sz * 0.85, FIT.fabric);
+    if (full) {
+      bx(out, 0.62, 0.14, 0.62, cx - 0.55, 0.89, cz + sz * 0.85, FIT.linen);
+      bx(out, 0.62, 0.14, 0.62, cx + 0.55, 0.89, cz + sz * 0.85, FIT.linen);
+      bx(out, 1.15, 0.06, 0.65, cx, 0.56, cz - sz * 0.25, FIT.woodDark);
+      bx(out, 2.5, 0.02, 1.9, cx, 0.45, cz + sz * 0.2, FIT.accent);
+      bx(out, 0.5, 0.5, 0.16, cx - 0.7, 0.85, cz + sz * 0.6, FIT.accent);
+    }
+    // media wall on the partition side, screen faces the sofa
+    bx(out, 1.5, 0.85, 0.06, cx, 1.42, cz - sz * 1.3, FIT.dark);
+    const screen = new THREE.PlaneGeometry(1.36, 0.72);
+    screen.translate(cx, 1.42, cz - sz * 1.26);
+    if (sz > 0) screen.rotateY(Math.PI);
+    emis.push(screen);
+    bx(out, 1.1, 0.06, 0.35, cx, 0.72, cz - sz * 1.28, FIT.woodDark);
+  }
+
+  if (kind === "bedroom") {
+    bx(out, 1.6, 0.3, 1.95, cx, 0.54, cz, FIT.woodDark);
+    bx(out, 1.5, 0.18, 1.88, cx, 0.77, cz, FIT.linen);
+    bx(out, 1.52, 0.12, 1.15, cx, 0.87, cz + sz * 0.34, FIT.accent);
+    bx(out, 1.7, 0.85, 0.1, cx, 0.82, cz - sz * 1.02, FIT.wood);
+    bx(out, 0.52, 0.14, 0.3, cx - 0.34, 0.92, cz - sz * 0.72, FIT.stone);
+    bx(out, 0.52, 0.14, 0.3, cx + 0.34, 0.92, cz - sz * 0.72, FIT.stone);
+    if (full) {
+      bx(out, 0.44, 0.46, 0.4, cx - 1.08, 0.62, cz - sz * 0.95, FIT.wood);
+      bx(out, 0.44, 0.46, 0.4, cx + 1.08, 0.62, cz - sz * 0.95, FIT.wood);
+      bx(out, 1.3, 2.05, 0.55, cx + sx * 1.55, 1.42, cz + sz * 0.5, FIT.wood);
+      bx(out, 0.9, 0.02, 0.7, cx - 0.6, 0.45, cz + sz * 0.9, FIT.fabricAlt);
+    }
+  }
+
+  if (kind === "kitchen") {
+    bx(out, 2.9, 0.86, 0.62, cx, 0.83, cz + sz * 1.42, FIT.stone);
+    bx(out, 2.9, 0.5, 0.34, cx, 2.06, cz + sz * 1.56, FIT.wood);
+    bx(out, 0.72, 1.85, 0.68, cx - sx * 1.55, 1.32, cz + sz * 1.4, FIT.metal);
+    if (full) {
+      bx(out, 1.5, 0.86, 0.75, cx, 0.83, cz - sz * 0.5, FIT.wood);
+      bx(out, 0.5, 0.06, 0.42, cx - 0.35, 0.9, cz + sz * 1.42, FIT.dark);
+      bx(out, 0.36, 0.02, 0.5, cx + 0.9, 0.5, cz + sz * 0.2, FIT.dark);
+    }
+  }
+
+  if (kind === "dining") {
+    bx(out, 1.45, 0.07, 0.9, cx, 0.76, cz, FIT.wood);
+    for (const dx of [-0.6, 0.6]) {
+      for (const dz of [-0.33, 0.33]) {
+        bx(out, 0.08, 0.74, 0.08, cx + dx, 0.4, cz + dz, FIT.woodDark);
+      }
+    }
+    const chairs: Array<[number, number]> = [
+      [0, -0.72], [0, 0.72], [-0.95, 0], [0.95, 0],
+    ];
+    for (const [dx, dz] of chairs) {
+      bx(out, 0.42, 0.06, 0.42, cx + dx, 0.45, cz + dz, FIT.fabricAlt);
+      bx(out, 0.42, 0.42, 0.06, cx + dx, 0.68, cz + dz + Math.sign(dz) * 0.18, FIT.fabricAlt);
+    }
+    if (full) {
+      bx(out, 1.2, 0.8, 0.4, cx + sx * 1.6, 0.8, cz - sz * 0.4, FIT.wood);
+      bx(out, 0.34, 0.42, 0.34, cx, 0.98, cz, FIT.green);
+    }
+  }
+}
+
+// Furnish one level: plate, four rooms around the core, merged into a single
+// vertex-coloured mesh plus one emissive mesh.
+function fitFloor(floor: THREE.Group, index: number, full: boolean) {
+  const solid: GeoBag = [];
+  const emis: GeoBag = [];
+  const plate = ["#7d6244", "#6f5a45", "#7a5f48", "#6b5844"][index % 4];
+  bx(solid, 12.6, 0.07, 12.6, 0, 0.4, 0, plate);
+
+  const wallH = FLOOR_H - 0.5;
+  const wallY = 0.42 + wallH / 2;
+  const wall = index % 2 ? FIT.wall : FIT.wallAlt;
+  // partitions running out from the core, with a doorway in each
+  for (const sx of [-1, 1]) {
+    bx(solid, 4.0, wallH, 0.16, sx * 3.75, wallY, 0, wall);
+    bx(solid, 0.16, wallH, 0.9, sx * 1.75, wallY, 0, wall);
+  }
+  for (const sz of [-1, 1]) {
+    bx(solid, 0.16, wallH, 4.0, 0, wallY, sz * 3.75, wall);
+    bx(solid, 0.9, wallH, 0.16, 0, wallY, sz * 1.75, wall);
+  }
+
+  const kinds: Array<"living" | "bedroom" | "kitchen" | "dining"> = [
+    "living", "bedroom", "kitchen", "dining",
+  ];
+  const order = [0, 1, 2, 3].map((k) => kinds[(k + index) % 4]);
+  const spots: Array<[number, number, number, number]> = [
+    [-1, -1, -3.4, -3.3],
+    [1, -1, 3.4, -3.3],
+    [-1, 1, -3.4, 3.3],
+    [1, 1, 3.4, 3.3],
+  ];
+  spots.forEach(([sx, sz, cx, cz], k) => {
+    fitRoom(order[k], solid, emis, cx, cz, sx, sz, full);
+    // ceiling light per room
+    const panel = new THREE.PlaneGeometry(1.2, 0.6);
+    panel.rotateX(Math.PI / 2);
+    panel.translate(cx, FLOOR_H - 0.16, cz);
+    emis.push(panel);
+  });
+
+  const body = new THREE.Mesh(
+    mergeGeometries(solid),
+    new THREE.MeshStandardMaterial({
+      vertexColors: true,
+      roughness: 0.88,
+      metalness: 0.04,
+      envMapIntensity: 0.5,
+      emissive: new THREE.Color("#4a3c2c"),
+      emissiveIntensity: 0.85,
+    })
+  );
+  body.castShadow = false;
+  body.receiveShadow = false;
+  floor.add(body);
+
+  const glow = new THREE.Mesh(
+    mergeGeometries(emis),
+    new THREE.MeshStandardMaterial({
+      color: "#ffe8c8",
+      emissive: new THREE.Color("#ffd6a2"),
+      emissiveIntensity: 1.9,
+      side: THREE.DoubleSide,
+      roughness: 0.5,
+    })
+  );
+  glow.castShadow = false;
+  floor.add(glow);
+}
+
+function makeBuilding(lowPower: boolean) {
   const group = new THREE.Group();
 
   const concrete = mat({ color: "#9a958c", roughness: 0.9, metalness: 0.05, envMapIntensity: 0.6 });
@@ -692,6 +1011,11 @@ function makeBuilding() {
       const tvGlow = new THREE.PointLight(0x9fd2f5, 10, 9, 2);
       tvGlow.position.set(-3.05, 1.9, -4.6);
       floor.add(tvGlow);
+    }
+
+    if (i !== PORTAL_FLOOR) {
+      const full = !lowPower && i >= 6 && i <= 10;
+      fitFloor(floor, i, full);
     }
 
     floors.push(floor);
@@ -1312,7 +1636,7 @@ export function createWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, l
   const cars = makeCars();
   scene.add(cars.group);
 
-  const building = makeBuilding();
+  const building = makeBuilding(lowPower);
   scene.add(building.group);
 
   const crane = makeCrane();
