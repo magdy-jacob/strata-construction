@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { doorGap, faceSide, type Plan, type Room, type RoomKind, type Side } from "./plans";
+import { doorGap, faceSide, openGroup, type Plan, type Room, type RoomKind, type Side } from "./plans";
 
 const FLOOR_H = 3.2;
 const WALL_H = FLOOR_H - 0.5;
@@ -97,13 +97,13 @@ function variantFor(index: number) {
     cornerSofa: n % 5 === 0,
     secondArmchair: n % 4 === 1,
     floorLamp: n % 2 === 1,
-    plant: n % 3 !== 1,
+    plant: true,
     bookshelf: n % 3 === 1,
     benchInHall: n % 2 === 0,
     mirrorInHall: n % 3 !== 0,
     kingBed: n % 2 === 0,
     dresser: n % 3 === 2,
-    rugInBedroom: n % 2 === 1,
+    rugInBedroom: true,
     threeStools: n % 2 === 0,
     tallHood: n % 3 === 0,
     artCount: 2 + (n % 2),
@@ -335,6 +335,18 @@ function bathKit({ out, emis, p, v, hw, hd }: KitArgs) {
   bx(out, 0.42, 0.3, 0.2, -v.basinSide * (hw - 0.45), 0.95, -hd + 1.28, "#e8e6e1");
   // towel rail
   bx(out, 0.06, 0.06, 0.9, -hw + 0.2, 1.4, 1.0, "#8b9098");
+  // shelf with a few things on it, so the room is fitted rather than a tub
+  bx(out, 0.95, 0.04, 0.22, -hw + 0.62, 1.28, -hd + 1.9, p.stone);
+  bx(out, 0.16, 0.26, 0.16, -hw + 0.42, 1.43, -hd + 1.9, "#cfd6d9");
+  bx(out, 0.2, 0.18, 0.14, -hw + 0.85, 1.39, -hd + 1.9, p.wood);
+  // a glass shower screen and a tiled band, so the room reads as a bathroom
+  // from the doorway and not just a tub against a wall
+  bx(out, 0.04, 1.9, Math.min(1.2, hd * 2 - 0.9), hw - 0.12, 1.35, -hd + 0.9, "#c9d6da");
+  bx(out, Math.min(1.4, hw * 2 - 0.6), 1.1, 0.03, 0, 1.05, -hd + 0.05, p.tile);
+  bx(out, 0.03, 1.1, Math.min(1.4, hd * 2 - 0.6), -hw + 0.05, 1.05, -hd + 0.7, p.tile);
+  // a bath mat and a stool, so the floor is not bare
+  bx(out, 0.9, 0.02, 0.5, 0, 0.47, -hd + 1.15, p.linen);
+  bx(out, 0.42, 0.42, 0.42, hw - 0.5, 0.66, hd - 0.55, p.wood);
   const light = new THREE.PlaneGeometry(0.7, 0.35);
   light.rotateX(Math.PI / 2);
   light.translate(0, FLOOR_H - 0.16, 0);
@@ -348,7 +360,8 @@ function diningKit({ out, emis, p, v, hw, hd }: KitArgs) {
     for (const dz of [-0.38, 0.38]) bx(out, 0.08, 0.74, 0.08, dx, 0.4, dz, p.woodDark);
   }
   const seats: Array<[number, number]> = [
-    [0, -0.8], [0, 0.8], [-tw / 2 - 0.25, 0], [tw / 2 + 0.25, 0],
+    [-tw / 4, -0.8], [tw / 4, -0.8], [-tw / 4, 0.8], [tw / 4, 0.8],
+    [-tw / 2 - 0.25, 0], [tw / 2 + 0.25, 0],
   ];
   for (const [dx, dz] of seats) {
     if (Math.abs(dx) > hw - 0.35 || Math.abs(dz) > hd - 0.35) continue;
@@ -358,6 +371,11 @@ function diningKit({ out, emis, p, v, hw, hd }: KitArgs) {
   }
   bx(out, Math.min(1.4, hw * 2 - 1.2), 0.8, 0.4, 0, 0.8, -hd + 0.3, p.wood);
   bx(out, 0.3, 0.4, 0.3, 0, 0.98, 0, p.green);
+  // something on the wall behind the table, so the dining room reads as one
+  bx(out, Math.min(1.5, hw * 2 - 1.2), 0.9, 0.05, 0, 1.85, -hd + 0.1, p.art[0]);
+  bx(out, Math.min(1.35, hw * 2 - 1.35), 0.76, 0.04, 0, 1.85, -hd + 0.14, p.art[1]);
+  // a rug under the table
+  bx(out, Math.min(2.6, hw * 2 - 0.5), 0.02, Math.min(1.8, hd * 2 - 0.5), 0, 0.452, 0, p.runner);
   const pendant = new THREE.PlaneGeometry(0.5, 0.5);
   pendant.rotateX(Math.PI / 2);
   pendant.translate(0, 2.1, 0);
@@ -426,6 +444,43 @@ function hallFurniture(out: GeoBag, emis: GeoBag, plan: Plan, p: Palette, v: Var
     bx(out, 0.1, 0.76, 0.1, entryX - Math.sign(entryX) * 1.6, 0.42, czh - 0.5, p.woodDark);
     bx(out, 0.1, 0.76, 0.1, entryX - Math.sign(entryX) * 1.6, 0.42, czh + 0.5, p.woodDark);
   }
+  // An open plan needs a room standing in the middle of it: a rug, a sofa with
+  // its back to the entry, a coffee table, two chairs facing the sofa and a
+  // media unit on the far side. Without it the open floor is a void the camera
+  // can only look across.
+  if (plan.style === "open") {
+    const [gx, gz] = openGroup(plan);
+    const dirZ = plan.entry === "front" ? -1 : plan.entry === "back" ? 1 : 0;
+    const dirX = plan.entry === "left" ? 1 : plan.entry === "right" ? -1 : 0;
+    // local frame: a = across the room, b = away from the entry
+    const rx = -dirZ;
+    const rz = dirX;
+    const put = (a: number, y: number, b: number, sA: number, sy: number, sB: number, color: string) => {
+      const x = gx + rx * a + dirX * b;
+      const z = gz + rz * a + dirZ * b;
+      const sx = Math.abs(rx) > 0 ? sA : sB;
+      const sz = Math.abs(rx) > 0 ? sB : sA;
+      bx(out, sx, sy, sz, x, y, z, color);
+    };
+    put(0, 0.452, 0, 3.4, 0.02, 2.4, p.runner);
+    put(0, 0.62, -1.1, 2.5, 0.4, 0.95, p.sofa);
+    put(0, 0.86, -1.46, 2.5, 0.6, 0.22, p.sofa);
+    put(-1.19, 0.8, -1.1, 0.24, 0.5, 0.95, p.sofa);
+    put(1.19, 0.8, -1.1, 0.24, 0.5, 0.95, p.sofa);
+    put(-0.6, 0.89, -1.1, 0.6, 0.14, 0.6, p.linen);
+    put(0.6, 0.89, -1.1, 0.6, 0.14, 0.6, p.linen);
+    put(0, 0.56, -0.1, 1.2, 0.07, 0.65, p.woodDark);
+    put(0.22, 0.61, -0.1, 0.5, 0.03, 0.35, p.green);
+    for (const sgn of [-1, 1]) {
+      put(sgn * 1.55, 0.62, 0.75, 0.9, 0.4, 0.9, p.accent);
+      put(sgn * 1.55, 0.85, 1.1, 0.9, 0.5, 0.2, p.accent);
+    }
+    put(0, 0.66, 1.9, 1.9, 0.5, 0.42, p.wood);
+    put(0, 1.45, 1.9, 1.6, 0.9, 0.06, "#12161a");
+    put(-1.5, 1.15, -1.7, 0.05, 1.5, 0.05, "#3a3632");
+    put(-1.5, 1.95, -1.7, 0.42, 0.28, 0.42, p.linen);
+  }
+
   if (v.benchInHall && narrow > 1.6) {
     if (along === "z") bx(out, 0.4, 0.1, 1.3, cxh + Math.sign(1) * (narrow - 0.5), 0.5, czh, p.wood);
     else bx(out, 1.3, 0.1, 0.4, cxh, 0.5, czh + (narrow - 0.5), p.wood);

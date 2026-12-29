@@ -1549,9 +1549,11 @@ function keysFor(plan: Plan, floor: number): Key[] {
     y,
     stop.pos[1],
   ];
-  const lookAt = (stop: { look: [number, number] }): [number, number, number] => [
+  // look slightly down into the room, so the frame holds furniture and floor
+  // rather than sky and glazing
+  const lookAt = (stop: { look: [number, number]; aim?: number }): [number, number, number] => [
     stop.look[0],
-    y - 0.12,
+    y - (stop.aim ?? 0.5),
     stop.look[1],
   ];
 

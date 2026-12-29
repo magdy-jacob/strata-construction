@@ -22,6 +22,10 @@ export type Point = [number, number];
 export type Stop = {
   pos: Point;
   look: Point;
+  // how far below eye level the camera aims at this stop. small rooms with low
+  // fixtures (a bath, a dining table) need a steeper aim or the frame fills
+  // with the wall above them.
+  aim?: number;
   // what the visitor is looking at, for the plan check and for debugging
   of: string;
 };
@@ -99,6 +103,52 @@ const corner = (r: Rect, door: Side, t: number, inset = 0.95): Point => {
     case "right":
       return [r.x1 - inset, v];
   }
+};
+
+// the corner of a room where the furniture wall meets one end of it
+const farCorner = (r: Rect, face: Side, t: number): Point => {
+  switch (face) {
+    case "front":
+      return [r.x0 + (r.x1 - r.x0) * t, r.z1];
+    case "back":
+      return [r.x0 + (r.x1 - r.x0) * t, r.z0];
+    case "left":
+      return [r.x0, r.z0 + (r.z1 - r.z0) * t];
+    case "right":
+      return [r.x1, r.z0 + (r.z1 - r.z0) * t];
+  }
+};
+
+// how far towards the furniture wall each kind's subject sits, 0 = the room's
+// centre, 1 = the wall itself
+const FOCUS: Record<RoomKind, number> = {
+  living: 0.42,
+  bedroom: 0.5,
+  kitchen: 0.3,
+  bath: 0.7,
+  dining: 0.35,
+  study: 0.6,
+};
+
+// how far inside the door the camera stands for each kind. a dining table is
+// small and low, so the camera goes close to it rather than looking at it from
+// across the room over a stretch of empty floor.
+const AIM: Record<RoomKind, number> = {
+  living: 0.5,
+  bedroom: 0.5,
+  kitchen: 0.5,
+  bath: 0.95,
+  dining: 0.9,
+  study: 0.5,
+};
+
+const STAND: Record<RoomKind, number> = {
+  living: 0.7,
+  bedroom: 0.8,
+  kitchen: 0.6,
+  bath: 0.4,
+  dining: 0.6,
+  study: 1.0,
 };
 
 // a point part way from the room's centre towards one of its sides
@@ -231,17 +281,27 @@ function open(id: number, entry: Side, kinds: RoomKind[]): Plan {
 
 const ENTRY_INSET = 1.2;
 
-// Walk the plan: in through the entry, down the hall, into every room in the
-// order the hall passes them, then out through the exit. Each room is looked
-// at from inside, aimed at the wall its furniture stands against, so the frame
-// is a room and not a window.
+// Which room each floor opens inside. Hand-set so no two floors in a row open
+// on the same kind of room, and so the shot a floor leads with is not the shot
+// its neighbour leads with. Falls back to the biggest room of another kind when
+// a plan does not have the listed one.
+const LEAD_KIND: RoomKind[] = [
+  "living", "bedroom", "kitchen", "bedroom", "living",
+  "bath", "bedroom", "dining", "living", "kitchen",
+  "kitchen", "study", "dining", "living", "bedroom",
+  "kitchen", "living", "bedroom", "bedroom", "living",
+];
+
+// Walk the plan: in through the entry, then into every room in the order the
+// hall passes them, then out through the exit. Almost every stop is inside a
+// room, aimed at the wall its furniture stands against, so what the visitor
+// sees is the flat rather than the corridor.
 function stopsFor(plan: Plan): Stop[] {
   const stops: Stop[] = [];
   const hall = plan.hall;
-  const hallEntry = inside(hall, plan.entry, ENTRY_INSET);
+  const openPlan = plan.style === "open";
+  const hallEntry = inside(hall, plan.entry, openPlan ? 4.4 : ENTRY_INSET);
   const hallExit = inside(hall, plan.exit, ENTRY_INSET);
-
-  stops.push({ pos: hallEntry, look: centre(hall), of: "entry" });
 
   const along = plan.entry === "front" || plan.entry === "back" ? "z" : "x";
   const sign = plan.entry === "front" || plan.entry === "right" ? -1 : 1;
@@ -251,29 +311,63 @@ function stopsFor(plan: Plan): Stop[] {
     return (av - bv) * sign;
   });
 
-  // the hall's centre line, so a stop between rooms looks down the hall
-  // in an open plan the hall is the living space itself: look back towards the
-  // walled rooms rather than along the glazing
-  const openPlan = plan.style === "open";
-  const hallAlongX = !openPlan && hall.x1 - hall.x0 > hall.z1 - hall.z0;
-  const hallMid = hallAlongX ? (hall.z0 + hall.z1) / 2 : (hall.x0 + hall.x1) / 2;
-  const hallPoint = (room: Room, offset: number): Point => {
-    const d = doorPoint(room, 0);
-    // stand in the open space and look at the walled rooms' doors
-    if (openPlan) return [d[0], offset === 0 ? hall.z0 + 3.2 : hall.z0 + 0.6];
-    return hallAlongX
-      ? [d[0] + offset * sign, hallMid]
-      : [hallMid, d[1] + offset * sign];
-  };
+  // reorder so the floor's lead room comes first, then the rest as the hall
+  // passes them, so the walk still moves sensibly through the flat
+  const wantLead = LEAD_KIND[plan.id % LEAD_KIND.length];
+  const leadRoom =
+    ordered.find((r) => r.kind === wantLead) ??
+    ordered.reduce((a, b) => (w(a.rect) * d(a.rect) >= w(b.rect) * d(b.rect) ? a : b));
+  const walk = [leadRoom, ...ordered.filter((r) => r !== leadRoom)];
+  const first = walk[0];
 
-  ordered.forEach((room, i) => {
-    const feature = towards(room.rect, faceSide(room), 0.55);
+  // Which floors open on the hall itself. Only the open plans, where the open
+  // living space is the thing that sets the floor apart, and never two in a
+  // row. Every other floor opens inside a room its own plan has.
+  const hallLead = plan.style === "open";
+  if (hallLead) {
+    // the open floor leads on the seating group standing in the middle of the
+    // open space: the camera stands on the entry side of it, about three and a
+    // half metres back and a little to one side, so the frame holds the group
+    // with the far wall behind it instead of bare floor and glazing
+    const g = openGroup(plan);
+    const off = 1.0;
+    const back = 3.4;
+    const clampX = (x: number) => Math.max(hall.x0 + 1.1, Math.min(hall.x1 - 1.1, x));
+    const clampZ = (z: number) => Math.max(hall.z0 + 1.1, Math.min(hall.z1 - 1.1, z));
+    const pos: Point =
+      plan.entry === "front"
+        ? [clampX(g[0] + off), clampZ(g[1] + back)]
+        : plan.entry === "back"
+          ? [clampX(g[0] + off), clampZ(g[1] - back)]
+          : plan.entry === "left"
+            ? [clampX(g[0] - back), clampZ(g[1] + off)]
+            : [clampX(g[0] + back), clampZ(g[1] + off)];
+    stops.push({ pos, look: g, of: "open:lead" });
+  }
 
-    const featureMid = towards(room.rect, faceSide(room), 0.42);
-    stops.push({ pos: corner(room.rect, room.door, 0.3), look: featureMid, of: `${room.kind}:in` });
-    stops.push({ pos: corner(room.rect, room.door, 0.72), look: feature, of: `${room.kind}:wide` });
-    // out in the hall, looking along it towards the next room
-    stops.push({ pos: hallPoint(room, 0), look: hallPoint(room, 3.5), of: `${room.kind}:out` });
+  walk.forEach((room, i) => {
+    const r = room.rect;
+    const face = faceSide(room);
+    const focus = towards(r, face, FOCUS[room.kind]);
+    // every stop stands in the room's doorway, looking in at its furniture.
+    // the insets shift a little per room and per floor so two rooms of the
+    // same kind do not give the same picture.
+    const nudge = ((plan.id + i) % 3) * 0.18;
+    const stand = STAND[room.kind];
+    const aim = AIM[room.kind];
+    if (room.kind === "bath") {
+      // a bathroom is small: stand in the doorway and aim diagonally at the
+      // corner where the bath meets a side wall, so the bath, the vanity and
+      // the mirror are all in the frame rather than one edge of the tub
+      const tub = towards(r, face, 0.9);
+      stops.push({ pos: doorPoint(room, 1.15), look: tub, aim: 0.75, of: "bath:door" });
+      stops.push({ pos: doorPoint(room, 1.7), look: tub, aim: 0.75, of: "bath:in" });
+      stops.push({ pos: doorPoint(room, 0.7), look: tub, aim: 0.8, of: "bath:wide" });
+      return;
+    }
+    stops.push({ pos: doorPoint(room, stand + nudge), look: focus, aim, of: `${room.kind}:door` });
+    stops.push({ pos: doorPoint(room, stand + 0.7 + nudge), look: focus, aim, of: `${room.kind}:in` });
+    stops.push({ pos: doorPoint(room, stand + 0.3 + nudge), look: towards(r, face, Math.min(0.85, FOCUS[room.kind] + 0.3)), aim, of: `${room.kind}:wide` });
   });
 
   stops.push({ pos: hallExit, look: centre(hall), of: "exit" });
@@ -326,6 +420,16 @@ const SPECS: Spec[] = [
   // 20 corridor right, four rooms
   { make: () => corridor(19, "right", [-3.8, 0.2, 3.6], ["living", "bedroom", "kitchen", "bath"]) },
 ];
+
+// Where the seating group stands in an open plan: in the open space, a little
+// way from the entry, so the middle of the floor is a room and not a void.
+// Shared with the furniture, so the camera and the sofa agree.
+export const openGroup = (plan: Plan): Point => {
+  const h = plan.hall;
+  const dirZ = plan.entry === "front" ? -1 : plan.entry === "back" ? 1 : 0;
+  const dirX = plan.entry === "left" ? 1 : plan.entry === "right" ? -1 : 0;
+  return [cx(h) + dirX * 1.2, cz(h) + dirZ * 1.2];
+};
 
 export const planFor = (index: number): Plan => {
   const plan = SPECS[index % SPECS.length].make();
