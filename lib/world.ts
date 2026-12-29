@@ -3,6 +3,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { buildFromProgress, walkStore, PORTAL_FLOOR } from "./store";
 import { buildApartment } from "./apartment";
 import { planFor, type Plan } from "./plans";
+import { premiumCamera } from "./premium";
 
 export const FLOORS = 20;
 export const FLOOR_H = 3.2;
@@ -1670,6 +1671,17 @@ function keysFor(plan: Plan, floor: number): Key[] {
   const unit = (WALK_TO - WALK_FROM) / units;
   let cursor = WALK_FROM;
 
+  // the premium living room carries its own furniture, laid out from the room's
+  // own axes, so the plan's door side is not where its media wall is. On the
+  // floor that has that room, shoot it from the camera built with it, or the
+  // walk stands the lens against the TV.
+  // every floor now carries the premium living room, so every floor shoots it
+  // from the camera that was built with it
+  const premiumRoom = plan.rooms.find((r) => r.kind === "living");
+  const pc = premiumRoom ? premiumCamera(premiumRoom) : null;
+  const premiumStops = new Set(["living:door", "living:in", "living:wide"]);
+  const pull: Record<string, number> = { "living:door": 0, "living:in": -0.55, "living:wide": 0.45 };
+
   const at = (stop: { pos: [number, number] }): [number, number, number] => [
     stop.pos[0],
     y,
@@ -1683,16 +1695,35 @@ function keysFor(plan: Plan, floor: number): Key[] {
     stop.look[1],
   ];
 
-  keys.push({ p: cursor, pos: at(entry), look: lookAt(entry) });
+  // the camera that was built with the premium room, or the plan's own stop
+  const shot = (
+    stop: { pos: [number, number]; look: [number, number]; aim?: number; of: string }
+  ): [[number, number, number], [number, number, number]] => {
+    if (pc && premiumStops.has(stop.of)) {
+      const d = pull[stop.of] ?? 0;
+      const dx = pc.look[0] - pc.pos[0];
+      const dz = pc.look[2] - pc.pos[2];
+      const len = Math.hypot(dx, dz) || 1;
+      return [
+        [pc.pos[0] - (dx / len) * d, elev + pc.pos[1], pc.pos[2] - (dz / len) * d],
+        [pc.look[0], elev + pc.look[1], pc.look[2]],
+      ];
+    }
+    return [at(stop), lookAt(stop)];
+  };
+
+  const [entryPos, entryLook] = shot(entry);
+  keys.push({ p: cursor, pos: entryPos, look: entryLook });
   cursor += hold * unit;
-  keys.push({ p: cursor, pos: at(entry), look: lookAt(entry) });
+  keys.push({ p: cursor, pos: entryPos, look: entryLook });
 
   for (let i = 1; i < stops.length; i++) {
     const stop = stops[i];
+    const [sp, sl] = shot(stop);
     cursor += move * unit;
-    keys.push({ p: cursor, pos: at(stop), look: lookAt(stop) });
+    keys.push({ p: cursor, pos: sp, look: sl });
     cursor += hold * unit;
-    keys.push({ p: cursor, pos: at(stop), look: lookAt(stop) });
+    keys.push({ p: cursor, pos: sp, look: sl });
   }
 
   const dir = OUTWARD[plan.exit] ?? [0, -1];
