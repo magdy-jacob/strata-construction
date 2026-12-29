@@ -486,9 +486,9 @@ function hallFurniture(out: GeoBag, emis: GeoBag, plan: Plan, p: Palette, v: Var
     else bx(out, 1.3, 0.1, 0.4, cxh, 0.5, czh + (narrow - 0.5), p.wood);
   }
   // ceiling lights along the hall
-  const panels = along === "x" ? 3 : 3;
+  const panels = 3;
   for (let i = 0; i < panels; i++) {
-    const t = panels === 1 ? 0.5 : i / (panels - 1);
+    const t = i / (panels - 1);
     const panel = new THREE.PlaneGeometry(0.9, 0.5);
     panel.rotateX(Math.PI / 2);
     if (along === "x") panel.translate(h.x0 + 1.2 + t * (hw * 2 - 2.4), FLOOR_H - 0.16, czh);
