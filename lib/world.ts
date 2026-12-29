@@ -683,7 +683,7 @@ function makeBuilding(lowPower: boolean) {
     metalness: 0.0,
     transparent: true,
     opacity: 0.44,
-    envMapIntensity: 1.15,
+    envMapIntensity: 0.65,
     clearcoat: 1,
     clearcoatRoughness: 0.05,
     side: THREE.DoubleSide,
@@ -870,6 +870,33 @@ function makeBuilding(lowPower: boolean) {
   box(0.3, 0.9, D, parapet, W / 2 - 0.15, 0.85, 0, roof);
   box(0.3, 0.9, D, parapet, -W / 2 + 0.15, 0.85, 0, roof);
   box(2.2, 3.4, 2.2, concreteDark, -3, 2.1, -3, roof);
+
+  // tower crane: mast, jib, counter-jib with its weight, and a cab
+  const craneMat = mat({ color: "#e0b23c", roughness: 0.6, metalness: 0.35, envMapIntensity: 0.8 });
+  const crane = new THREE.Group();
+  const mastH = 15;
+  for (const sx of [-0.45, 0.45]) {
+    for (const sz of [-0.45, 0.45]) box(0.16, mastH, 0.16, craneMat, sx, mastH / 2, sz, crane);
+  }
+  for (let k = 0; k < 7; k++) {
+    box(1.06, 0.12, 0.12, craneMat, 0, 1 + k * 2, 0.45, crane);
+    box(1.06, 0.12, 0.12, craneMat, 0, 1 + k * 2, -0.45, crane);
+    box(0.12, 0.12, 1.06, craneMat, 0.45, 1 + k * 2, 0, crane);
+    box(0.12, 0.12, 1.06, craneMat, -0.45, 1 + k * 2, 0, crane);
+  }
+  // jib and counter-jib at the top
+  box(0.7, 0.34, 13.5, craneMat, 0, mastH + 0.2, 5.6, crane);
+  box(0.7, 0.34, 4.6, craneMat, 0, mastH + 0.2, -3.2, crane);
+  box(0.9, 0.9, 1.1, craneMat, 0, mastH - 0.3, -5.0, crane); // counterweight
+  box(1.0, 1.2, 1.0, mat({ color: "#4a5158", roughness: 0.7 }), 0.7, mastH - 1.4, 0.9, crane); // cab
+  // A-frame tie from the mast head to the jib tip
+  const tie = box(0.1, 0.1, 12.0, craneMat, 0, mastH + 1.4, 4.6, crane);
+  tie.rotation.x = -0.09;
+  box(0.16, 3.0, 0.16, craneMat, 0, mastH + 1.6, 0, crane);
+  // hook line
+  box(0.05, 6.5, 0.05, mat({ color: "#cfd4d8", roughness: 0.5 }), 0, mastH - 3.0, 8.6, crane);
+  crane.position.set(-2.2, 0.4, -2.0);
+  roof.add(crane);
   box(0.16, 9, 0.16, steel, 3.4, 4.9, 3.4, roof);
   const beacon = new THREE.Mesh(
     new THREE.SphereGeometry(0.24, 12, 12),
