@@ -107,6 +107,13 @@ export default function Scene() {
       }
     }
 
+    // a fixed exterior camera for the dusk tower shot
+    if (params.has("cam")) {
+      camera.fov = 40;
+      camera.updateProjectionMatrix();
+      hero = { pos: new THREE.Vector3(52, 34, 78), look: new THREE.Vector3(0, 30, 0) };
+    }
+
     const clock = new THREE.Clock();
     let first = true;
 

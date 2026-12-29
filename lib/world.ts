@@ -87,10 +87,11 @@ function makeSky() {
 
         vec3 zenith  = vec3(0.055, 0.115, 0.275);
         vec3 mid     = vec3(0.32, 0.36, 0.52);
-        vec3 horizon = vec3(1.02, 0.58, 0.34);
+        vec3 horizon = vec3(1.16, 0.60, 0.33);
 
-        vec3 col = mix(horizon, mid, smoothstep(0.0, 0.22, h));
-        col = mix(col, zenith, smoothstep(0.16, 0.78, h));
+        vec3 col = mix(horizon, mid, smoothstep(0.0, 0.30, h));
+        col = mix(col, zenith, smoothstep(0.20, 0.85, h));
+        col = mix(col, vec3(1.22, 0.66, 0.38), (1.0 - smoothstep(0.0, 0.26, h)) * 0.45);
 
         float sd = max(dot(d, normalize(uSun)), 0.0);
         float disc = smoothstep(0.9990, 0.99955, sd);
@@ -681,7 +682,7 @@ function makeBuilding(lowPower: boolean) {
     roughness: 0.05,
     metalness: 0.0,
     transparent: true,
-    opacity: 0.42,
+    opacity: 0.3,
     envMapIntensity: 2.2,
     clearcoat: 1,
     clearcoatRoughness: 0.05,
@@ -791,6 +792,25 @@ function makeBuilding(lowPower: boolean) {
     floor.add(frontFacade, backFacade);
     frontFacades.push(frontFacade);
     backFacades.push(backFacade);
+
+    // at dusk most floors are lit from inside; a few stay dark so the tower
+    // does not read as a uniform grid of windows
+    const lit = (i * 7 + 3) % 10 < 7;
+    if (lit) {
+      const glowPlane = new THREE.Mesh(
+        new THREE.PlaneGeometry(W - 1.5, D - 1.5),
+        new THREE.MeshBasicMaterial({ color: "#ffb067", transparent: true, opacity: 0.5, side: THREE.DoubleSide })
+      );
+      glowPlane.rotation.x = Math.PI / 2;
+      glowPlane.position.y = FLOOR_H - 0.14;
+      floor.add(glowPlane);
+      const inner = new THREE.Mesh(
+        new THREE.BoxGeometry(W - 1.0, colH - 0.5, D - 1.0),
+        new THREE.MeshBasicMaterial({ color: "#ff9f52", transparent: true, opacity: 0.13 })
+      );
+      inner.position.y = 0.36 + colH / 2;
+      floor.add(inner);
+    }
 
     // every level is fitted to the same standard; the palette and the
     // furniture change from one level to the next
@@ -1628,7 +1648,7 @@ export function createWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, l
   envScene.add(envSky);
   const envRT = pmrem.fromScene(envScene, 0, 1, 1200);
   scene.environment = envRT.texture;
-  scene.fog = new THREE.FogExp2(0x3d2a22, 0.0021);
+  scene.fog = new THREE.FogExp2(0x6b4a33, 0.0028);
 
   const hemi = new THREE.HemisphereLight(0x9dc0ea, 0x4a382c, 0.95);
   scene.add(hemi);
