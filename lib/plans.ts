@@ -66,6 +66,56 @@ const inside = (r: Rect, side: Side, inset: number): Point => {
 
 const centre = (r: Rect): Point => [cx(r), cz(r)];
 
+const onEdge = (v: number) => Math.abs(Math.abs(v) - PLATE / 2) < 0.001;
+
+const lineOf = (r: Rect, s: Side) =>
+  s === "front" ? r.z1 : s === "back" ? r.z0 : s === "left" ? r.x0 : r.x1;
+
+const spanOf = (r: Rect, s: Side) => (s === "front" || s === "back" ? r.x1 - r.x0 : r.z1 - r.z0);
+
+// The wall a room's furniture backs onto: an interior wall that is not the
+// doorway, preferring the longest. Glass never counts.
+export const faceSide = (room: Room): Side => {
+  const sides: Side[] = ["front", "back", "left", "right"];
+  const candidates = sides
+    .filter((s) => !onEdge(lineOf(room.rect, s)) && s !== room.door)
+    .sort((a, b) => spanOf(room.rect, b) - spanOf(room.rect, a));
+  return candidates[0] ?? opposite(room.door);
+};
+
+// a point just inside a room's doorway wall, offset along that wall, so the
+// camera stands at the edge of the room and looks across it rather than
+// standing in the furniture
+const corner = (r: Rect, door: Side, t: number, inset = 0.95): Point => {
+  const along = door === "front" || door === "back" ? [r.x0, r.x1] : [r.z0, r.z1];
+  const v = along[0] + (along[1] - along[0]) * t;
+  switch (door) {
+    case "front":
+      return [v, r.z1 - inset];
+    case "back":
+      return [v, r.z0 + inset];
+    case "left":
+      return [r.x0 + inset, v];
+    case "right":
+      return [r.x1 - inset, v];
+  }
+};
+
+// a point part way from the room's centre towards one of its sides
+const towards = (r: Rect, side: Side, t: number): Point => {
+  const c = centre(r);
+  switch (side) {
+    case "front":
+      return [c[0], c[1] + (r.z1 - c[1]) * t];
+    case "back":
+      return [c[0], c[1] - (c[1] - r.z0) * t];
+    case "left":
+      return [c[0] - (c[0] - r.x0) * t, c[1]];
+    case "right":
+      return [c[0] + (r.x1 - c[0]) * t, c[1]];
+  }
+};
+
 // a point outside a rect on the given side, used for looking out of the building
 const outside = (r: Rect, side: Side, dist: number): Point => {
   switch (side) {
@@ -181,21 +231,18 @@ function open(id: number, entry: Side, kinds: RoomKind[]): Plan {
 
 const ENTRY_INSET = 1.2;
 
-// Walk the plan: in through the entry, down the hall, into each room in the
-// order they are passed, then out through the exit.
+// Walk the plan: in through the entry, down the hall, into every room in the
+// order the hall passes them, then out through the exit. Each room is looked
+// at from inside, aimed at the wall its furniture stands against, so the frame
+// is a room and not a window.
 function stopsFor(plan: Plan): Stop[] {
   const stops: Stop[] = [];
   const hall = plan.hall;
   const hallEntry = inside(hall, plan.entry, ENTRY_INSET);
   const hallExit = inside(hall, plan.exit, ENTRY_INSET);
 
-  stops.push({
-    pos: hallEntry,
-    look: centre(hall),
-    of: "entry",
-  });
+  stops.push({ pos: hallEntry, look: centre(hall), of: "entry" });
 
-  // rooms in the order the hall passes them
   const along = plan.entry === "front" || plan.entry === "back" ? "z" : "x";
   const sign = plan.entry === "front" || plan.entry === "right" ? -1 : 1;
   const ordered = [...plan.rooms].sort((a, b) => {
@@ -204,19 +251,32 @@ function stopsFor(plan: Plan): Stop[] {
     return (av - bv) * sign;
   });
 
-  for (const room of ordered) {
-    const dp = doorPoint(room, 0.55);
-    const c = centre(room.rect);
-    // from the hall, look into the room
-    stops.push({ pos: dp, look: c, of: `${room.kind}:door` });
-    // step inside and look at the room's far end
-    const inRoom = inside(room.rect, room.door, 0.9);
-    stops.push({ pos: inRoom, look: c, of: `${room.kind}:inside` });
-    // back out to the hall
-    stops.push({ pos: doorPoint(room, 0.7), look: c, of: `${room.kind}:out` });
-  }
+  // the hall's centre line, so a stop between rooms looks down the hall
+  // in an open plan the hall is the living space itself: look back towards the
+  // walled rooms rather than along the glazing
+  const openPlan = plan.style === "open";
+  const hallAlongX = !openPlan && hall.x1 - hall.x0 > hall.z1 - hall.z0;
+  const hallMid = hallAlongX ? (hall.z0 + hall.z1) / 2 : (hall.x0 + hall.x1) / 2;
+  const hallPoint = (room: Room, offset: number): Point => {
+    const d = doorPoint(room, 0);
+    // stand in the open space and look at the walled rooms' doors
+    if (openPlan) return [d[0], offset === 0 ? hall.z0 + 3.2 : hall.z0 + 0.6];
+    return hallAlongX
+      ? [d[0] + offset * sign, hallMid]
+      : [hallMid, d[1] + offset * sign];
+  };
 
-  stops.push({ pos: hallExit, look: outside(hall, plan.exit, 30), of: "exit" });
+  ordered.forEach((room, i) => {
+    const feature = towards(room.rect, faceSide(room), 0.55);
+
+    const featureMid = towards(room.rect, faceSide(room), 0.42);
+    stops.push({ pos: corner(room.rect, room.door, 0.3), look: featureMid, of: `${room.kind}:in` });
+    stops.push({ pos: corner(room.rect, room.door, 0.72), look: feature, of: `${room.kind}:wide` });
+    // out in the hall, looking along it towards the next room
+    stops.push({ pos: hallPoint(room, 0), look: hallPoint(room, 3.5), of: `${room.kind}:out` });
+  });
+
+  stops.push({ pos: hallExit, look: centre(hall), of: "exit" });
   return stops;
 }
 

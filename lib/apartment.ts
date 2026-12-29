@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { doorGap, type Plan, type Room, type RoomKind, type Side } from "./plans";
+import { doorGap, faceSide, type Plan, type Room, type RoomKind, type Side } from "./plans";
 
 const FLOOR_H = 3.2;
 const WALL_H = FLOOR_H - 0.5;
@@ -463,15 +463,7 @@ export function buildApartment(plan: Plan, index: number, lowPower: boolean): TH
     const hd = (r.z1 - r.z0) / 2;
     const kit = KITS[room.kind];
 
-    // furniture backs onto a real wall: a side that is not the plate edge and
-    // not the doorway, preferring the longest one
-    const lineOf = (s: Side) =>
-      s === "front" ? r.z1 : s === "back" ? r.z0 : s === "left" ? r.x0 : r.x1;
-    const spanOf = (s: Side) => (s === "front" || s === "back" ? r.x1 - r.x0 : r.z1 - r.z0);
-    const candidates = (["front", "back", "left", "right"] as Side[])
-      .filter((s) => !onPlateEdge(lineOf(s)) && s !== room.door)
-      .sort((a, b) => spanOf(b) - spanOf(a));
-    const face: Side = candidates[0] ?? room.face;
+    const face = faceSide(room);
     const kitSolid: GeoBag = [];
     const kitEmis: GeoBag = [];
     const kitScreens: GeoBag = [];
