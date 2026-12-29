@@ -121,9 +121,14 @@ export function buildPremiumLiving(room: Room, wallColor: string) {
   });
   const wood = use(a?.floor, woodMaps("#8d6039", "#5a3b22"));
   const floorMat = new THREE.MeshStandardMaterial({ ...wood, color: new THREE.Color("#caa06a"), roughness: 0.78, metalness: 0, envMapIntensity: 0.7 });
+  // planks run along the longer axis of the room and read about 0.5 m wide
+  const plank = 0.5;
+  const alongLong = w >= d;
   const rep = (t: THREE.Texture | null) => {
     if (!t) return;
-    t.repeat.set(w / 1.6, d / 1.6);
+    if (alongLong) t.repeat.set(w / plank, d / (plank * 2.2));
+    else t.repeat.set(w / (plank * 2.2), d / plank);
+    t.rotation = alongLong ? 0 : Math.PI / 2;
   };
   rep(floorMat.map);
   rep(floorMat.normalMap);
@@ -258,6 +263,14 @@ export function buildPremiumLiving(room: Room, wallColor: string) {
   const wallLen = alongX ? d : w;
   const unitW = Math.min(3.4, wallLen - 0.6);
 
+  // warm mid-brown timber on the slat wall, so the light catches the edges
+  const slatMat = new THREE.MeshStandardMaterial({
+    ...woodMaps("#b98a55", "#8a6238"),
+    color: new THREE.Color("#e0bd90"),
+    roughness: 0.58,
+    metalness: 0.02,
+    envMapIntensity: 1.15,
+  });
   const slats = Math.max(8, Math.floor(unitW / 0.09));
   for (let i = 0; i < slats; i++) {
     const t = (i / (slats - 1) - 0.5) * unitW;
@@ -266,7 +279,7 @@ export function buildPremiumLiving(room: Room, wallColor: string) {
         alongX
           ? { w: 0.05, h: 2.3, d: 0.06, x: back.x + fx * 0.02, y: unitY + 1.35, z: back.z + t }
           : { w: 0.06, h: 2.3, d: 0.05, x: back.x + t, y: unitY + 1.35, z: back.z + fz * 0.02 },
-        cabinetMat
+        slatMat
       )
     );
   }
