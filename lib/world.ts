@@ -927,18 +927,30 @@ function fitPortalFloor(floor: THREE.Group, lowPower: boolean) {
   bx(solid, 0.52, 0.14, 0.3, -3.25, 0.92, -5.6, "#c8c2b6");
   bx(solid, 1.2, 2.0, 0.55, -5.5, 1.4, -4.4, "#8a6a45");
 
-  // kitchen (right): counter run, fridge, island
-  bx(solid, 0.62, 0.86, 3.6, 5.85, 0.83, -3.6, "#b9b3a6");
-  bx(solid, 0.7, 0.06, 3.7, 5.85, 1.29, -3.6, "#eae4d8");
-  bx(solid, 0.06, 0.5, 3.7, 6.12, 1.56, -3.6, "#dfd7c8");
-  bx(solid, 0.34, 0.5, 3.6, 5.9, 2.06, -3.6, "#8a6a45");
-  bx(solid, 0.7, 1.85, 0.7, 5.7, 1.32, -5.6, "#8b9098");
-  bx(solid, 1.5, 0.86, 0.75, 3.6, 0.83, -3.0, "#8a6a45");
-  bx(solid, 1.7, 0.07, 0.9, 3.4, 0.76, -1.9, "#8a6a45");
-  bx(solid, 1.8, 0.06, 1.0, 3.4, 0.82, -1.9, "#eae4d8");
-  for (const dz of [-0.3, 0.3]) {
-    bx(solid, 0.42, 0.06, 0.42, 2.9, 0.45, -1.9 + dz, "#8d7f6d");
-    bx(solid, 0.42, 0.42, 0.06, 2.9, 0.68, -1.9 + dz, "#8d7f6d");
+  // kitchen (right): run along the back wall, island in the middle, hood above
+  bx(solid, 2.9, 0.82, 0.66, 3.95, 0.81, -5.86, "#c9c3b6");
+  bx(solid, 3.0, 0.06, 0.74, 3.95, 1.25, -5.84, "#d8d2c4");
+  for (const dx of [-0.95, -0.32, 0.32, 0.95]) {
+    bx(solid, 0.02, 0.74, 0.03, 3.95 + dx, 0.8, -5.52, "#8f887c");
+  }
+  bx(solid, 2.9, 0.02, 0.03, 3.95, 1.02, -5.52, "#8f887c");
+  bx(solid, 2.9, 0.6, 0.04, 3.95, 1.58, -6.14, "#dfd7c8");
+  bx(solid, 2.9, 0.62, 0.36, 3.95, 2.14, -6.02, "#8a6a45");
+  for (const dx of [-0.95, 0, 0.95]) {
+    bx(solid, 0.02, 0.58, 0.03, 3.95 + dx, 2.14, -5.83, "#6f5236");
+  }
+  bx(solid, 0.62, 0.02, 0.5, 3.95, 1.29, -5.84, "#1b1e22");
+  bx(solid, 0.72, 1.9, 0.72, 5.6, 1.35, -5.8, "#9aa0a8");
+  bx(solid, 1.7, 0.84, 0.9, 3.6, 0.82, -3.1, "#8a6a45");
+  bx(solid, 1.84, 0.06, 1.02, 3.6, 1.27, -3.1, "#d8d2c4");
+  for (const dx of [-0.56, 0, 0.56]) {
+    bx(solid, 0.02, 0.76, 0.03, 3.6 + dx, 0.8, -2.63, "#6f5236");
+  }
+  bx(solid, 0.86, 0.16, 0.62, 3.6, 2.28, -3.1, "#8d9298");
+  bx(solid, 0.34, 0.6, 0.34, 3.6, 2.68, -3.1, "#8d9298");
+  for (const dx of [-0.42, 0.42]) {
+    bx(solid, 0.36, 0.06, 0.36, 3.6 + dx, 0.86, -2.3, "#8d7f6d");
+    bx(solid, 0.07, 0.42, 0.07, 3.6 + dx, 0.62, -2.3, "#6f5236");
   }
 
   // hall: console, rug, coat rail
@@ -1004,7 +1016,7 @@ function fitPortalFloor(floor: THREE.Group, lowPower: boolean) {
     const hall = new THREE.PointLight(0xffe6c8, 18, 14, 2);
     hall.position.set(0, FLOOR_H - 0.6, 2.8);
     floor.add(hall);
-    const kitchen = new THREE.PointLight(0xffe8cc, 20, 12, 2);
+    const kitchen = new THREE.PointLight(0xffe8cc, 11, 11, 2);
     kitchen.position.set(3.9, FLOOR_H - 0.5, -3.2);
     floor.add(kitchen);
   }
@@ -1810,7 +1822,7 @@ const KEYS: Key[] = [
   { p: 0.83, pos: [-2.4, 27.45, 2.4], look: [-4.6, 26.8, -2.4] },
   { p: 0.862, pos: [-2.3, 27.45, -3.9], look: [-4.6, 26.85, -5.3] },
   { p: 0.888, pos: [-0.6, 27.4, -3.6], look: [4.4, 26.9, -3.9] },
-  { p: 0.912, pos: [2.2, 27.45, -5.1], look: [4.7, 26.85, -2.6] },
+  { p: 0.912, pos: [2.1, 27.55, 0.4], look: [4.0, 26.85, -4.6] },
   { p: 0.938, pos: [0.3, 27.45, -4.4], look: [0.1, 27.5, -26] },
   { p: 0.965, pos: [-42, 50, -60], look: [0, 27, 0] },
   { p: 1.0, pos: [-62, 66, -78], look: [0, 22, 0] },

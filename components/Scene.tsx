@@ -20,9 +20,6 @@ export default function Scene() {
     const isMobile = window.matchMedia("(max-width: 820px)").matches;
     const params = new URLSearchParams(location.search);
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches || params.has("static");
-    const camParam = params.get("cam");
-    const tParam = params.has("t") ? Number(params.get("t")) : null;
-    let pOverride = params.has("p") ? Number(params.get("p")) : NaN;
 
     const renderer = new THREE.WebGLRenderer({
       antialias: !isMobile,
@@ -88,10 +85,10 @@ export default function Scene() {
     let first = true;
 
     renderer.setAnimationLoop(() => {
-      const t = tParam ?? clock.getElapsedTime();
+      const t = clock.getElapsedTime();
       const damp = reduce ? 1 : 0.085;
       scrollStore.value += (scrollStore.target - scrollStore.value) * damp;
-      const p = Number.isFinite(pOverride) ? pOverride : scrollStore.value;
+      const p = scrollStore.value;
 
       pointer.x += (pointer.tx - pointer.x) * 0.05;
       pointer.y += (pointer.ty - pointer.y) * 0.05;
@@ -99,12 +96,10 @@ export default function Scene() {
       cameraAt(p, camPos, camLook);
       camera.position.set(camPos.x + pointer.x * 1.4, camPos.y - pointer.y * 0.9, camPos.z);
       camera.lookAt(camLook);
-      if (camParam) { const v = camParam.split(',').map(Number); camera.position.set(v[0], v[1], v[2]); camera.lookAt(v[3], v[4], v[5]); }
 
       world.update(p, t);
       composer.render();
       (window as unknown as { __progress?: number }).__progress = p;
-      (window as unknown as { __setP?: (v: number) => void }).__setP = (v: number) => { pOverride = v; };
 
       if (first) {
         first = false;
