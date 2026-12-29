@@ -7,6 +7,8 @@ import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { createWorld } from "@/lib/world";
+import { loadAssets } from "@/lib/assets";
+import { doorPoint, faceSide, planFor } from "@/lib/plans";
 import { scrollStore, walkStore, updateWalk } from "@/lib/store";
 
 export default function Scene() {
@@ -45,6 +47,15 @@ export default function Scene() {
     );
     camera.position.set(34, 18, 46);
 
+    // texture sets and the HDRI: build the world after they land so the first
+    // frame is already the finished look
+    const assetsReady = loadAssets()
+      .then((a) => {
+        scene.environment = a.env;
+        scene.environmentIntensity = 0.7;
+      })
+      .catch(() => undefined);
+
     const world = createWorld(scene, renderer, isMobile);
 
     const composer = new EffectComposer(renderer);
@@ -81,6 +92,32 @@ export default function Scene() {
     };
     window.addEventListener("resize", onResize);
 
+    // a fixed hero camera for the side-by-side proof: stands in the premium
+    // living room's doorway, a little to one side, and looks across the room at
+    // the media wall, the way the reference is framed
+    let hero: { pos: THREE.Vector3; look: THREE.Vector3 } | null = null;
+    if (params.has("hero")) {
+      const room = planFor(0).rooms.find((r) => r.kind === "living");
+      if (room) {
+        const along = room.door === "front" || room.door === "back" ? "x" : "z";
+        const p0 = doorPoint(room, 1.0);
+        const f0 = doorPoint({ ...room, door: faceSide(room) }, 0.7);
+        const shift = 1.45;
+        hero = {
+          pos: new THREE.Vector3(
+            along === "x" ? p0[0] + shift : p0[0],
+            1.58,
+            along === "x" ? p0[1] : p0[1] + shift
+          ),
+          look: new THREE.Vector3(
+            along === "x" ? f0[0] - shift * 0.55 : f0[0],
+            1.12,
+            along === "x" ? f0[1] : f0[1] - shift * 0.55
+          ),
+        };
+      }
+    }
+
     const clock = new THREE.Clock();
     let first = true;
 
@@ -96,9 +133,14 @@ export default function Scene() {
       updateWalk(p);
       const floor = walkStore.floor;
       world.setWalkFloor(floor);
-      world.cameraAt(p, camPos, camLook);
-      camera.position.set(camPos.x + pointer.x * 1.4, camPos.y - pointer.y * 0.9, camPos.z);
-      camera.lookAt(camLook);
+      if (hero) {
+        camera.position.copy(hero.pos);
+        camera.lookAt(hero.look);
+      } else {
+        world.cameraAt(p, camPos, camLook);
+        camera.position.set(camPos.x + pointer.x * 1.4, camPos.y - pointer.y * 0.9, camPos.z);
+        camera.lookAt(camLook);
+      }
 
       world.update(p, t);
       composer.render();

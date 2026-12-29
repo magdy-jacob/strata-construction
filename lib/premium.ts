@@ -7,6 +7,7 @@
 import * as THREE from "three";
 import { faceSide, type Room, type Side } from "./plans";
 import { blobShadow, fabricMaps, plasterMaps, rugMaps, woodMaps } from "./textures";
+import { assets, type TexSet } from "./assets";
 
 const FLOOR_H = 3.2;
 const WALL_H = FLOOR_H - 0.5;
@@ -100,15 +101,26 @@ export function buildPremiumLiving(room: Room, wallColor: string) {
   const unitY = 0.42;
 
   // ---------------------------------------------------------------- materials
-  const plaster = plasterMaps(wallColor);
+  // real texture sets when they are loaded, procedural maps otherwise
+  const a = assets();
+  const use = (
+    loaded: TexSet | undefined,
+    fallback: { map?: THREE.Texture; normalMap?: THREE.Texture; roughnessMap?: THREE.Texture }
+  ) => ({
+    map: loaded?.map ?? fallback.map,
+    normalMap: loaded?.normalMap ?? fallback.normalMap,
+    roughnessMap: loaded?.roughnessMap ?? fallback.roughnessMap,
+  });
+
+  const plaster = use(a?.wall, plasterMaps(wallColor));
   const wallMat = new THREE.MeshStandardMaterial({
     ...plaster,
     roughness: 0.96,
     metalness: 0,
     envMapIntensity: 0.35,
   });
-  const wood = woodMaps("#8d6039", "#5a3b22");
-  const floorMat = new THREE.MeshStandardMaterial({ ...wood, roughness: 1, metalness: 0, envMapIntensity: 0.4 });
+  const wood = use(a?.floor, woodMaps("#8d6039", "#5a3b22"));
+  const floorMat = new THREE.MeshStandardMaterial({ ...wood, color: new THREE.Color("#caa06a"), roughness: 0.78, metalness: 0, envMapIntensity: 0.7 });
   const rep = (t: THREE.Texture | null) => {
     if (!t) return;
     t.repeat.set(w / 1.6, d / 1.6);
@@ -117,12 +129,12 @@ export function buildPremiumLiving(room: Room, wallColor: string) {
   rep(floorMat.normalMap);
   rep(floorMat.roughnessMap);
 
-  const woodDark = woodMaps("#6b4626", "#3f2716");
+  const woodDark = use(a?.oak, woodMaps("#6b4626", "#3f2716"));
   const cabinetMat = new THREE.MeshStandardMaterial({ ...woodDark, roughness: 0.5, metalness: 0.05 });
-  const fabric = fabricMaps("#7d7873");
+  const fabric = use(a?.linen, fabricMaps("#7d7873"));
   const sofaMat = new THREE.MeshStandardMaterial({ ...fabric, roughness: 0.98, metalness: 0 });
-  const cushionMat = new THREE.MeshStandardMaterial({ ...fabricMaps("#9c958b"), roughness: 0.98, metalness: 0 });
-  const rug = rugMaps("#b6a184");
+  const cushionMat = new THREE.MeshStandardMaterial({ ...use(a?.linen, fabricMaps("#9c958b")), roughness: 0.98, metalness: 0 });
+  const rug = use(a?.jersey, rugMaps("#b6a184"));
   const rugMat = new THREE.MeshStandardMaterial({ ...rug, roughness: 1, metalness: 0 });
   rugMat.map?.repeat.set(2, 1.6);
   rugMat.normalMap?.repeat.set(2, 1.6);
@@ -236,9 +248,13 @@ export function buildPremiumLiving(room: Room, wallColor: string) {
   g.add(boxMesh({ w: 0.04, h: 0.12, d: d - 0.1, x: r.x1 - 0.02, y: 0.5, z: cz }, skirtMat, false));
 
   // -------------------------------------------------------------- media wall
-  const [fx, fz] = dirOf(face);
-  const back = { x: cx - fx * (w / 2 - 0.16), z: cz - fz * (d / 2 - 0.16) };
-  const alongX = fx !== 0;
+  // the face side is the wall the furniture backs onto; `back` sits on it and
+  // (fx, fz) points from there into the room
+  const [fwx, fwz] = dirOf(face);
+  const back = { x: cx + fwx * (w / 2 - 0.16), z: cz + fwz * (d / 2 - 0.16) };
+  const fx = -fwx;
+  const fz = -fwz;
+  const alongX = fwx !== 0;
   const wallLen = alongX ? d : w;
   const unitW = Math.min(3.4, wallLen - 0.6);
 
@@ -283,47 +299,66 @@ export function buildPremiumLiving(room: Room, wallColor: string) {
   );
 
   // -------------------------------------------------------------------- sofa
-  const sofaW = Math.min(2.5, (alongX ? d : w) - 1.2);
-  const sofaX = back.x + fx * 1.15;
-  const sofaZ = back.z + fz * 1.15;
+  // like the reference: the sofa runs along one side wall, parallel to the
+  // room's length, facing the media wall across the room
+  const sideV: [number, number] = [-fz, fx];
+  const sideSign = 1;
+  const sofaLen = Math.min(2.6, (alongX ? d : w) - 1.6);
+  const sofaDepth = 0.95;
+  const inset = 0.42 + sofaDepth / 2;
+  const across = (alongX ? w : d) / 2 - inset;
+  const sofaX = back.x + fx * 1.35 + sideV[0] * sideSign * across;
+  const sofaZ = back.z + fz * 1.35 + sideV[1] * sideSign * across;
   const seatY = unitY + 0.42;
   const put = (b: Box, mat: THREE.Material) => g.add(boxMesh(b, mat));
 
   put(
     alongX
-      ? { w: 0.95, h: 0.32, d: sofaW, x: sofaX, y: seatY - 0.16, z: sofaZ }
-      : { w: sofaW, h: 0.32, d: 0.95, x: sofaX, y: seatY - 0.16, z: sofaZ },
+      ? { w: sofaDepth, h: 0.32, d: sofaLen, x: sofaX, y: seatY - 0.16, z: sofaZ }
+      : { w: sofaLen, h: 0.32, d: sofaDepth, x: sofaX, y: seatY - 0.16, z: sofaZ },
     sofaMat
   );
   put(
     alongX
-      ? { w: 0.28, h: 0.62, d: sofaW, x: sofaX + fx * 0.34, y: seatY + 0.31, z: sofaZ }
-      : { w: sofaW, h: 0.62, d: 0.28, x: sofaX, y: seatY + 0.31, z: sofaZ + fz * 0.34 },
+      ? { w: 0.28, h: 0.62, d: sofaLen, x: sofaX + sideV[0] * sideSign * 0.34, y: seatY + 0.31, z: sofaZ }
+      : { w: sofaLen, h: 0.62, d: 0.28, x: sofaX, y: seatY + 0.31, z: sofaZ + sideV[1] * sideSign * 0.34 },
     sofaMat
   );
-  for (const s of [-1, 1]) {
+  for (const sgn of [-1, 1]) {
     put(
       alongX
-        ? { w: 0.95, h: 0.42, d: 0.2, x: sofaX, y: seatY + 0.2, z: sofaZ + s * (sofaW / 2 - 0.1) }
-        : { w: 0.2, h: 0.42, d: 0.95, x: sofaX + s * (sofaW / 2 - 0.1), y: seatY + 0.2, z: sofaZ },
+        ? { w: sofaDepth, h: 0.42, d: 0.2, x: sofaX, y: seatY + 0.2, z: sofaZ + sgn * (sofaLen / 2 - 0.1) }
+        : { w: 0.2, h: 0.42, d: sofaDepth, x: sofaX + sgn * (sofaLen / 2 - 0.1), y: seatY + 0.2, z: sofaZ },
       sofaMat
     );
   }
-  for (const s of [-1, 1]) {
-    const c = roundedBox(alongX ? 0.86 : sofaW / 2 - 0.14, 0.16, alongX ? sofaW / 2 - 0.14 : 0.86, 0.06, cushionMat);
+  for (const sgn of [-1, 1]) {
+    const c = roundedBox(
+      alongX ? 0.86 : sofaLen / 2 - 0.14,
+      0.16,
+      alongX ? sofaLen / 2 - 0.14 : 0.86,
+      0.06,
+      cushionMat
+    );
     c.position.set(
-      alongX ? sofaX - fx * 0.02 : sofaX + s * (sofaW / 4 - 0.02),
+      alongX ? sofaX - fx * 0.02 : sofaX + sgn * (sofaLen / 4 - 0.02),
       seatY + 0.04,
-      alongX ? sofaZ + s * (sofaW / 4 - 0.02) : sofaZ - fz * 0.02
+      alongX ? sofaZ + sgn * (sofaLen / 4 - 0.02) : sofaZ - fz * 0.02
     );
     g.add(c);
   }
-  for (const s of [-1, 1]) {
-    const c = roundedBox(alongX ? 0.2 : sofaW / 2 - 0.18, 0.46, alongX ? sofaW / 2 - 0.18 : 0.2, 0.07, cushionMat);
+  for (const sgn of [-1, 1]) {
+    const c = roundedBox(
+      alongX ? 0.2 : sofaLen / 2 - 0.18,
+      0.46,
+      alongX ? sofaLen / 2 - 0.18 : 0.2,
+      0.07,
+      cushionMat
+    );
     c.position.set(
-      alongX ? sofaX + fx * 0.22 : sofaX + s * (sofaW / 4 - 0.02),
+      alongX ? sofaX + sideV[0] * sideSign * 0.22 : sofaX + sgn * (sofaLen / 4 - 0.02),
       seatY + 0.32,
-      alongX ? sofaZ + s * (sofaW / 4 - 0.02) : sofaZ + fz * 0.22
+      alongX ? sofaZ + sgn * (sofaLen / 4 - 0.02) : sofaZ + sideV[1] * sideSign * 0.22
     );
     g.add(c);
   }
@@ -335,9 +370,9 @@ export function buildPremiumLiving(room: Room, wallColor: string) {
             w: 0.06,
             h: 0.16,
             d: 0.06,
-            x: alongX ? sofaX + a * 0.35 : sofaX + a * (sofaW / 2 - 0.18),
+            x: alongX ? sofaX + a * 0.35 : sofaX + a * (sofaLen / 2 - 0.18),
             y: unitY + 0.08,
-            z: alongX ? sofaZ + b * (sofaW / 2 - 0.18) : sofaZ + b * 0.35,
+            z: alongX ? sofaZ + b * (sofaLen / 2 - 0.18) : sofaZ + b * 0.35,
           },
           metalMat
         )
@@ -349,12 +384,12 @@ export function buildPremiumLiving(room: Room, wallColor: string) {
   const rugMesh = mesh(new THREE.PlaneGeometry(3.6, 2.6), rugMat, false, true);
   rugMesh.rotation.x = -Math.PI / 2;
   rugMesh.rotation.z = alongX ? 0 : Math.PI / 2;
-  rugMesh.position.set(alongX ? sofaX - fx * 1.15 : sofaX, 0.452, alongX ? sofaZ : sofaZ - fz * 1.15);
+  rugMesh.position.set(sofaX - sideV[0] * sideSign * 1.05, 0.452, sofaZ - sideV[1] * sideSign * 1.05);
   g.add(rugMesh);
 
   // ---------------------------------------------------------- coffee table
-  const tableX = alongX ? sofaX - fx * 1.25 : sofaX;
-  const tableZ = alongX ? sofaZ : sofaZ - fz * 1.25;
+  const tableX = sofaX - sideV[0] * sideSign * 1.0;
+  const tableZ = sofaZ - sideV[1] * sideSign * 1.0;
   g.add(
     boxMesh(
       alongX
@@ -450,7 +485,7 @@ export function buildPremiumLiving(room: Room, wallColor: string) {
     roughness: 0.95,
     metalness: 0,
     transparent: true,
-    opacity: 0.62,
+    opacity: 0.42,
     side: THREE.DoubleSide,
     transmission: SOFTWARE_GL ? 0 : 0.25,
     thickness: 0.05,
@@ -492,14 +527,14 @@ export function buildPremiumLiving(room: Room, wallColor: string) {
     m.position.set(x, y, z);
     g.add(m);
   };
-  contact(sofaX, sofaZ, sofaW + 0.9, 2.1);
+  contact(sofaX, sofaZ, sofaLen + 0.9, 2.1);
   contact(tableX, tableZ, 1.9, 1.5, 0.455);
   contact(plantX, plantZ, 1.0, 1.0);
 
   // ---------------------------------------------------------------- lighting
   const [wx, wz] = dirOf(windowSide);
-  const sun = new THREE.DirectionalLight("#ffc48a", 3.4);
-  sun.position.set(cx + wx * 9 - (horiz ? 3.2 : 0), unitY + 4.6, cz + wz * 9 - (horiz ? 0 : 3.2));
+  const sun = new THREE.DirectionalLight("#ffb968", 6.5);
+  sun.position.set(cx + wx * 8 - (horiz ? 2.4 : 0), unitY + 2.6, cz + wz * 8 - (horiz ? 0 : 2.4));
   sun.target.position.set(cx, unitY + 1.2, cz);
   sun.castShadow = true;
   sun.shadow.mapSize.set(SOFTWARE_GL ? 512 : 1024, SOFTWARE_GL ? 512 : 1024);
@@ -515,18 +550,18 @@ export function buildPremiumLiving(room: Room, wallColor: string) {
   g.add(sun);
   g.add(sun.target);
 
-  const spotA = new THREE.SpotLight("#ffd9a8", 12, 7, 0.72, 0.65, 1.6);
+  const spotA = new THREE.SpotLight("#ffdcb0", 26, 8, 0.8, 0.6, 1.4);
   spotA.position.set(cx - (alongX ? 0 : 0.6), FLOOR_H - 0.16, cz - (alongX ? 0.6 : 0));
   spotA.target.position.set(cx - fx * 1.6, unitY + 1.6, cz - fz * 1.6);
   g.add(spotA);
   g.add(spotA.target);
-  const spotB = new THREE.SpotLight("#ffd9a8", 9, 7, 0.8, 0.7, 1.8);
+  const spotB = new THREE.SpotLight("#ffdcb0", 18, 8, 0.85, 0.65, 1.5);
   spotB.position.set(cx + (alongX ? 0 : 0.7), FLOOR_H - 0.16, cz + (alongX ? 0.7 : 0));
   spotB.target.position.set(cx + fx * 1.2, unitY + 1.1, cz + fz * 1.2);
   g.add(spotB);
   g.add(spotB.target);
 
-  g.add(new THREE.HemisphereLight("#cfe0ff", "#5a4636", 0.35));
+  g.add(new THREE.HemisphereLight("#dbe8ff", "#6b5340", 0.55));
 
   return g;
 }
