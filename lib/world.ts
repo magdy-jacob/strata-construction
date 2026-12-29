@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { buildFromProgress } from "./store";
+import { buildFromProgress, walkStore, PORTAL_FLOOR } from "./store";
+import { buildApartment } from "./apartment";
 
 export const FLOORS = 20;
 export const FLOOR_H = 3.2;
@@ -8,7 +9,6 @@ export const W = 14;
 export const D = 14;
 const MAST_H = 72;
 const CRANE_POS = new THREE.Vector3(-12.5, 0, -10.5);
-const PORTAL_FLOOR = 8;
 
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 const easeOut = (t: number) => 1 - Math.pow(1 - t, 3);
@@ -668,360 +668,6 @@ function makeCars() {
 
 /* ------------------------------ floor fit-out ---------------------------- */
 
-type GeoBag = THREE.BufferGeometry[];
-
-function tinted(geo: THREE.BufferGeometry, color: string) {
-  const c = new THREE.Color(color);
-  const count = geo.getAttribute("position").count;
-  const arr = new Float32Array(count * 3);
-  for (let i = 0; i < count; i++) {
-    arr[i * 3] = c.r;
-    arr[i * 3 + 1] = c.g;
-    arr[i * 3 + 2] = c.b;
-  }
-  geo.setAttribute("color", new THREE.BufferAttribute(arr, 3));
-  return geo;
-}
-
-function bx(
-  out: GeoBag,
-  w: number,
-  h: number,
-  d: number,
-  x: number,
-  y: number,
-  z: number,
-  color: string
-) {
-  const g = new THREE.BoxGeometry(w, h, d);
-  g.translate(x, y, z);
-  out.push(tinted(g, color));
-}
-
-const FIT = {
-  wall: "#b9b1a2",
-  wallAlt: "#a9a294",
-  wood: "#8a6a45",
-  woodDark: "#6f5236",
-  fabric: "#5f6b6b",
-  fabricAlt: "#8d7f6d",
-  linen: "#e6ded0",
-  metal: "#8b9098",
-  dark: "#2f2c29",
-  stone: "#c8c2b6",
-  green: "#3d5a3a",
-  accent: "#b06a4a",
-};
-
-// one quadrant of a floor: living, bedroom, kitchen or dining
-function fitRoom(
-  kind: "living" | "bedroom" | "kitchen" | "dining",
-  out: GeoBag,
-  emis: GeoBag,
-  cx: number,
-  cz: number,
-  sx: number,
-  sz: number,
-  full: boolean
-) {
-  if (kind === "living") {
-    bx(out, 2.3, 0.4, 0.95, cx, 0.62, cz + sz * 0.85, FIT.fabric);
-    bx(out, 2.3, 0.62, 0.24, cx, 0.86, cz + sz * 1.28, FIT.fabric);
-    bx(out, 0.24, 0.52, 0.95, cx - 1.15, 0.8, cz + sz * 0.85, FIT.fabric);
-    bx(out, 0.24, 0.52, 0.95, cx + 1.15, 0.8, cz + sz * 0.85, FIT.fabric);
-    if (full) {
-      bx(out, 0.62, 0.14, 0.62, cx - 0.55, 0.89, cz + sz * 0.85, FIT.linen);
-      bx(out, 0.62, 0.14, 0.62, cx + 0.55, 0.89, cz + sz * 0.85, FIT.linen);
-      bx(out, 1.15, 0.06, 0.65, cx, 0.56, cz - sz * 0.25, FIT.woodDark);
-      bx(out, 2.5, 0.02, 1.9, cx, 0.45, cz + sz * 0.2, FIT.accent);
-      bx(out, 0.5, 0.5, 0.16, cx - 0.7, 0.85, cz + sz * 0.6, FIT.accent);
-    }
-    // media wall on the partition side, screen faces the sofa
-    bx(out, 1.5, 0.85, 0.06, cx, 1.42, cz - sz * 1.3, FIT.dark);
-    const screen = new THREE.PlaneGeometry(1.36, 0.72);
-    screen.translate(cx, 1.42, cz - sz * 1.26);
-    if (sz > 0) screen.rotateY(Math.PI);
-    emis.push(screen);
-    bx(out, 1.1, 0.06, 0.35, cx, 0.72, cz - sz * 1.28, FIT.woodDark);
-  }
-
-  if (kind === "bedroom") {
-    bx(out, 1.6, 0.3, 1.95, cx, 0.54, cz, FIT.woodDark);
-    bx(out, 1.5, 0.18, 1.88, cx, 0.77, cz, FIT.linen);
-    bx(out, 1.52, 0.12, 1.15, cx, 0.87, cz + sz * 0.34, FIT.accent);
-    bx(out, 1.7, 0.85, 0.1, cx, 0.82, cz - sz * 1.02, FIT.wood);
-    bx(out, 0.52, 0.14, 0.3, cx - 0.34, 0.92, cz - sz * 0.72, FIT.stone);
-    bx(out, 0.52, 0.14, 0.3, cx + 0.34, 0.92, cz - sz * 0.72, FIT.stone);
-    if (full) {
-      bx(out, 0.44, 0.46, 0.4, cx - 1.08, 0.62, cz - sz * 0.95, FIT.wood);
-      bx(out, 0.44, 0.46, 0.4, cx + 1.08, 0.62, cz - sz * 0.95, FIT.wood);
-      bx(out, 1.3, 2.05, 0.55, cx + sx * 1.55, 1.42, cz + sz * 0.5, FIT.wood);
-      bx(out, 0.9, 0.02, 0.7, cx - 0.6, 0.45, cz + sz * 0.9, FIT.fabricAlt);
-    }
-  }
-
-  if (kind === "kitchen") {
-    bx(out, 2.9, 0.86, 0.62, cx, 0.83, cz + sz * 1.42, FIT.stone);
-    bx(out, 2.9, 0.5, 0.34, cx, 2.06, cz + sz * 1.56, FIT.wood);
-    bx(out, 0.72, 1.85, 0.68, cx - sx * 1.55, 1.32, cz + sz * 1.4, FIT.metal);
-    if (full) {
-      bx(out, 1.5, 0.86, 0.75, cx, 0.83, cz - sz * 0.5, FIT.wood);
-      bx(out, 0.5, 0.06, 0.42, cx - 0.35, 0.9, cz + sz * 1.42, FIT.dark);
-      bx(out, 0.36, 0.02, 0.5, cx + 0.9, 0.5, cz + sz * 0.2, FIT.dark);
-    }
-  }
-
-  if (kind === "dining") {
-    bx(out, 1.45, 0.07, 0.9, cx, 0.76, cz, FIT.wood);
-    for (const dx of [-0.6, 0.6]) {
-      for (const dz of [-0.33, 0.33]) {
-        bx(out, 0.08, 0.74, 0.08, cx + dx, 0.4, cz + dz, FIT.woodDark);
-      }
-    }
-    const chairs: Array<[number, number]> = [
-      [0, -0.72], [0, 0.72], [-0.95, 0], [0.95, 0],
-    ];
-    for (const [dx, dz] of chairs) {
-      bx(out, 0.42, 0.06, 0.42, cx + dx, 0.45, cz + dz, FIT.fabricAlt);
-      bx(out, 0.42, 0.42, 0.06, cx + dx, 0.68, cz + dz + Math.sign(dz) * 0.18, FIT.fabricAlt);
-    }
-    if (full) {
-      bx(out, 1.2, 0.8, 0.4, cx + sx * 1.6, 0.8, cz - sz * 0.4, FIT.wood);
-      bx(out, 0.34, 0.42, 0.34, cx, 0.98, cz, FIT.green);
-    }
-  }
-}
-
-// Furnish one level: plate, four rooms around the core, merged into a single
-// vertex-coloured mesh plus one emissive mesh.
-function fitFloor(floor: THREE.Group, index: number, full: boolean) {
-  const solid: GeoBag = [];
-  const emis: GeoBag = [];
-  const plate = ["#7d6244", "#6f5a45", "#7a5f48", "#6b5844"][index % 4];
-  bx(solid, 12.6, 0.07, 12.6, 0, 0.4, 0, plate);
-
-  const wallH = FLOOR_H - 0.5;
-  const wallY = 0.42 + wallH / 2;
-  const wall = index % 2 ? FIT.wall : FIT.wallAlt;
-  // partitions running out from the core, with a doorway in each
-  for (const sx of [-1, 1]) {
-    bx(solid, 4.0, wallH, 0.16, sx * 3.75, wallY, 0, wall);
-    bx(solid, 0.16, wallH, 0.9, sx * 1.75, wallY, 0, wall);
-  }
-  for (const sz of [-1, 1]) {
-    bx(solid, 0.16, wallH, 4.0, 0, wallY, sz * 3.75, wall);
-    bx(solid, 0.9, wallH, 0.16, 0, wallY, sz * 1.75, wall);
-  }
-
-  const kinds: Array<"living" | "bedroom" | "kitchen" | "dining"> = [
-    "living", "bedroom", "kitchen", "dining",
-  ];
-  const order = [0, 1, 2, 3].map((k) => kinds[(k + index) % 4]);
-  const spots: Array<[number, number, number, number]> = [
-    [-1, -1, -3.4, -3.3],
-    [1, -1, 3.4, -3.3],
-    [-1, 1, -3.4, 3.3],
-    [1, 1, 3.4, 3.3],
-  ];
-  spots.forEach(([sx, sz, cx, cz], k) => {
-    fitRoom(order[k], solid, emis, cx, cz, sx, sz, full);
-    // ceiling light per room
-    const panel = new THREE.PlaneGeometry(1.2, 0.6);
-    panel.rotateX(Math.PI / 2);
-    panel.translate(cx, FLOOR_H - 0.16, cz);
-    emis.push(panel);
-  });
-
-  const body = new THREE.Mesh(
-    mergeGeometries(solid),
-    new THREE.MeshStandardMaterial({
-      vertexColors: true,
-      roughness: 0.88,
-      metalness: 0.04,
-      envMapIntensity: 0.5,
-      emissive: new THREE.Color("#4a3c2c"),
-      emissiveIntensity: 0.85,
-    })
-  );
-  body.castShadow = false;
-  body.receiveShadow = false;
-  floor.add(body);
-
-  const glow = new THREE.Mesh(
-    mergeGeometries(emis),
-    new THREE.MeshStandardMaterial({
-      color: "#ffe8c8",
-      emissive: new THREE.Color("#ffd6a2"),
-      emissiveIntensity: 1.9,
-      side: THREE.DoubleSide,
-      roughness: 0.5,
-    })
-  );
-  glow.castShadow = false;
-  floor.add(glow);
-}
-
-// The floor the camera walks through: a real apartment with a hall, a living
-// room, a bedroom and a kitchen, joined by doorways, open at the front where
-// the camera enters and open at the back where it leaves.
-function fitPortalFloor(floor: THREE.Group, lowPower: boolean) {
-  const solid: GeoBag = [];
-  const emis: GeoBag = [];
-  const wallY = (FLOOR_H - 0.5) / 2 + 0.42;
-  const wallH = FLOOR_H - 0.5;
-  const wallC = "#cfc6b6";
-  const wallWarm = "#c3b7a4";
-
-  // floor plate
-  bx(solid, 12.6, 0.07, 12.6, 0, 0.4, 0, "#8a6f52");
-
-  // hall walls, with a doorway into each rear room
-  for (const sx of [-1, 1]) {
-    bx(solid, 0.18, wallH, 4.0, sx * 1.8, wallY, 4.2, wallC);
-    bx(solid, 0.18, wallH, 2.2, sx * 1.8, wallY, -2.0, wallC);
-    bx(solid, 0.18, wallH, 1.0, sx * 1.8, wallY, -5.6, wallC);
-  }
-  // back wall with the exit doorway at its centre
-  for (const sx of [-1, 1]) {
-    bx(solid, 4.2, wallH, 0.18, sx * 3.4, wallY, -6.2, wallC);
-  }
-  // partition between the living room and the bedroom
-  bx(solid, 2.5, wallH, 0.18, -4.85, wallY, -3.6, wallWarm);
-
-  // skirting boards and pictures so no wall reads as a blank panel
-  bx(solid, 2.5, 0.14, 0.07, -4.85, 0.47, -3.48, "#efe9dd");
-  for (const sx of [-1, 1]) {
-    bx(solid, 0.07, 0.14, 3.9, sx * 1.88, 0.47, 4.2, "#efe9dd");
-    bx(solid, 0.07, 0.14, 2.1, sx * 1.88, 0.47, -2.0, "#efe9dd");
-    bx(solid, 0.07, 0.14, 0.9, sx * 1.88, 0.47, -5.6, "#efe9dd");
-  }
-  bx(solid, 1.35, 0.95, 0.05, -4.6, 1.95, -3.49, "#2f2c29");
-  bx(solid, 1.2, 0.8, 0.04, -4.6, 1.95, -3.46, "#d9cdb8");
-  bx(solid, 1.15, 0.75, 0.05, -3.6, 1.95, -6.09, "#2f2c29");
-  bx(solid, 1.0, 0.6, 0.04, -3.6, 1.95, -6.06, "#c8b8a0");
-  bx(solid, 0.05, 0.85, 1.1, -6.02, 1.95, -4.9, "#2f2c29");
-  bx(solid, 0.04, 0.7, 0.95, -5.99, 1.95, -4.9, "#d9cdb8");
-
-  // living room (left, front): sofa facing a media wall, rug, table
-  bx(solid, 2.6, 0.4, 0.95, -3.2, 0.62, -1.9, "#5f6b6b");
-  bx(solid, 2.6, 0.6, 0.22, -3.2, 0.86, -1.52, "#5f6b6b");
-  bx(solid, 0.24, 0.5, 0.95, -4.45, 0.8, -1.9, "#5f6b6b");
-  bx(solid, 0.24, 0.5, 0.95, -1.95, 0.8, -1.9, "#5f6b6b");
-  bx(solid, 0.6, 0.14, 0.6, -3.7, 0.89, -1.9, "#efe6d4");
-  bx(solid, 0.6, 0.14, 0.6, -2.7, 0.89, -1.9, "#efe6d4");
-  bx(solid, 1.2, 0.06, 0.7, -3.2, 0.56, -2.9, "#6f5236");
-  bx(solid, 2.6, 0.02, 1.6, -3.2, 0.45, -2.1, "#b06a4a");
-  bx(solid, 0.22, 1.9, 2.2, -6.1, 1.35, -2.0, "#6f5236");
-  bx(solid, 0.1, 1.5, 2.4, -6.05, 1.9, -2.0, "#12161a");
-  const tv = new THREE.PlaneGeometry(2.2, 1.25);
-  tv.rotateY(Math.PI / 2);
-  tv.translate(-5.98, 1.9, -2.0);
-  const tvGeo = tv;
-
-  // bedroom (left, rear): bed, wardrobe, nightstand
-  bx(solid, 1.6, 0.3, 1.95, -3.6, 0.54, -4.9, "#6f5236");
-  bx(solid, 1.5, 0.18, 1.88, -3.6, 0.77, -4.9, "#e6ded0");
-  bx(solid, 1.52, 0.12, 1.1, -3.6, 0.87, -4.55, "#b06a4a");
-  bx(solid, 1.7, 0.85, 0.1, -3.6, 0.82, -5.95, "#8a6a45");
-  bx(solid, 0.52, 0.14, 0.3, -3.95, 0.92, -5.6, "#c8c2b6");
-  bx(solid, 0.52, 0.14, 0.3, -3.25, 0.92, -5.6, "#c8c2b6");
-  bx(solid, 1.2, 2.0, 0.55, -5.5, 1.4, -4.4, "#8a6a45");
-
-  // kitchen (right): run along the back wall, island in the middle, hood above
-  bx(solid, 2.9, 0.82, 0.66, 3.95, 0.81, -5.86, "#c9c3b6");
-  bx(solid, 3.0, 0.06, 0.74, 3.95, 1.25, -5.84, "#d8d2c4");
-  for (const dx of [-0.95, -0.32, 0.32, 0.95]) {
-    bx(solid, 0.02, 0.74, 0.03, 3.95 + dx, 0.8, -5.52, "#8f887c");
-  }
-  bx(solid, 2.9, 0.02, 0.03, 3.95, 1.02, -5.52, "#8f887c");
-  bx(solid, 2.9, 0.6, 0.04, 3.95, 1.58, -6.14, "#dfd7c8");
-  bx(solid, 2.9, 0.62, 0.36, 3.95, 2.14, -6.02, "#8a6a45");
-  for (const dx of [-0.95, 0, 0.95]) {
-    bx(solid, 0.02, 0.58, 0.03, 3.95 + dx, 2.14, -5.83, "#6f5236");
-  }
-  bx(solid, 0.62, 0.02, 0.5, 3.95, 1.29, -5.84, "#1b1e22");
-  bx(solid, 0.72, 1.9, 0.72, 5.6, 1.35, -5.8, "#9aa0a8");
-  bx(solid, 1.7, 0.84, 0.9, 3.6, 0.82, -3.1, "#8a6a45");
-  bx(solid, 1.84, 0.06, 1.02, 3.6, 1.27, -3.1, "#d8d2c4");
-  for (const dx of [-0.56, 0, 0.56]) {
-    bx(solid, 0.02, 0.76, 0.03, 3.6 + dx, 0.8, -2.63, "#6f5236");
-  }
-  bx(solid, 0.86, 0.16, 0.62, 3.6, 2.28, -3.1, "#8d9298");
-  bx(solid, 0.34, 0.6, 0.34, 3.6, 2.68, -3.1, "#8d9298");
-  for (const dx of [-0.42, 0.42]) {
-    bx(solid, 0.36, 0.06, 0.36, 3.6 + dx, 0.86, -2.3, "#8d7f6d");
-    bx(solid, 0.07, 0.42, 0.07, 3.6 + dx, 0.62, -2.3, "#6f5236");
-  }
-
-  // hall: console, rug, coat rail
-  bx(solid, 1.5, 0.08, 0.4, 0, 0.78, 4.4, "#8a6a45");
-  bx(solid, 0.1, 0.76, 0.1, -0.6, 0.42, 4.4, "#6f5236");
-  bx(solid, 0.1, 0.76, 0.1, 0.6, 0.42, 4.4, "#6f5236");
-  bx(solid, 2.0, 0.02, 3.0, 0, 0.45, 2.6, "#8d7f6d");
-  bx(solid, 0.06, 0.06, 1.6, 1.72, 1.9, 3.4, "#2f2c29");
-
-  // ceiling lights in each space
-  for (const [x, z] of [[0, 3.2], [-3.2, -2.0], [-3.6, -4.9], [4.0, -3.4]] as Array<[number, number]>) {
-    const panel = new THREE.PlaneGeometry(1.1, 0.55);
-    panel.rotateX(Math.PI / 2);
-    panel.translate(x, FLOOR_H - 0.16, z);
-    emis.push(panel);
-  }
-
-  const body = new THREE.Mesh(
-    mergeGeometries(solid),
-    new THREE.MeshStandardMaterial({
-      vertexColors: true,
-      roughness: 0.86,
-      metalness: 0.04,
-      envMapIntensity: 0.5,
-      emissive: new THREE.Color("#4a3c2c"),
-      emissiveIntensity: 0.9,
-    })
-  );
-  body.castShadow = false;
-  body.receiveShadow = false;
-  floor.add(body);
-
-  const screen = new THREE.Mesh(
-    tv,
-    new THREE.MeshStandardMaterial({
-      color: "#0e141a",
-      emissive: new THREE.Color("#2b4a5e"),
-      emissiveIntensity: 0.5,
-      roughness: 0.32,
-      metalness: 0.25,
-      side: THREE.DoubleSide,
-    })
-  );
-  floor.add(screen);
-
-  const glow = new THREE.Mesh(
-    mergeGeometries(emis),
-    new THREE.MeshStandardMaterial({
-      color: "#ffe8c8",
-      emissive: new THREE.Color("#ffd6a2"),
-      emissiveIntensity: 1.7,
-      side: THREE.DoubleSide,
-      roughness: 0.5,
-    })
-  );
-  glow.castShadow = false;
-  floor.add(glow);
-
-  if (!lowPower) {
-    const warm = new THREE.PointLight(0xffe0bb, 26, 16, 2);
-    warm.position.set(-3.2, FLOOR_H - 0.6, -2.4);
-    floor.add(warm);
-    const hall = new THREE.PointLight(0xffe6c8, 18, 14, 2);
-    hall.position.set(0, FLOOR_H - 0.6, 2.8);
-    floor.add(hall);
-    const kitchen = new THREE.PointLight(0xffe8cc, 11, 11, 2);
-    kitchen.position.set(3.9, FLOOR_H - 0.5, -3.2);
-    floor.add(kitchen);
-  }
-}
-
 function makeBuilding(lowPower: boolean) {
   const group = new THREE.Group();
 
@@ -1050,6 +696,8 @@ function makeBuilding(lowPower: boolean) {
   });
 
   const floors: THREE.Group[] = [];
+  const frontFacades: THREE.Group[] = [];
+  const backFacades: THREE.Group[] = [];
 
   const addFacade = (
     floor: THREE.Group,
@@ -1129,29 +777,23 @@ function makeBuilding(lowPower: boolean) {
       }
     }
 
-    // core
-    if (i !== PORTAL_FLOOR) {
-      box(3.2, FLOOR_H, 3.2, concreteDark, 0, FLOOR_H / 2, 0, floor);
-      const coreLight = box(0.12, FLOOR_H * 0.7, 0.12, ember, 1.72, FLOOR_H / 2, 1.72, floor);
-      coreLight.castShadow = false;
-    }
-
     const gy0 = 0.36 + bandH;
     const gy1 = FLOOR_H - 0.04;
-    const openFront = i === PORTAL_FLOOR;
-    addFacade(floor, 0, 1, gy0, gy1, openFront);
-    addFacade(floor, 0, -1, gy0, gy1, openFront);
+    // the front and back walls of every level are kept apart, so the level the
+    // visitor is walking can be opened up while the rest stay glazed
+    const frontFacade = new THREE.Group();
+    const backFacade = new THREE.Group();
+    addFacade(frontFacade, 0, 1, gy0, gy1, false);
+    addFacade(backFacade, 0, -1, gy0, gy1, false);
     addFacade(floor, 1, 1, gy0, gy1, false);
     addFacade(floor, 1, -1, gy0, gy1, false);
+    floor.add(frontFacade, backFacade);
+    frontFacades.push(frontFacade);
+    backFacades.push(backFacade);
 
-    if (i === PORTAL_FLOOR) {
-      fitPortalFloor(floor, lowPower);
-    }
-
-    if (i !== PORTAL_FLOOR) {
-      const full = !lowPower && i >= 6 && i <= 10;
-      fitFloor(floor, i, full);
-    }
+    // every level is fitted to the same standard; the palette and the
+    // furniture change from one level to the next
+    floor.add(buildApartment(i, lowPower));
 
     floors.push(floor);
     group.add(floor);
@@ -1193,7 +835,40 @@ function makeBuilding(lowPower: boolean) {
     });
   };
 
-  return { group, setBuild, glass, ember };
+  // one light rig, moved to whichever level the visitor is walking
+  const lights = new THREE.Group();
+  if (!lowPower) {
+    const livingLight = new THREE.PointLight(0xffe0bb, 26, 16, 2);
+    livingLight.position.set(-3.2, FLOOR_H - 0.6, -2.4);
+    lights.add(livingLight);
+    const hallLight = new THREE.PointLight(0xffe6c8, 18, 14, 2);
+    hallLight.position.set(0, FLOOR_H - 0.6, 2.8);
+    lights.add(hallLight);
+    const kitchenLight = new THREE.PointLight(0xffe8cc, 13, 12, 2);
+    kitchenLight.position.set(3.9, FLOOR_H - 0.5, -3.2);
+    lights.add(kitchenLight);
+    const frontLight = new THREE.PointLight(0xffe6c8, 10, 12, 2);
+    frontLight.position.set(4.0, FLOOR_H - 0.5, 3.2);
+    lights.add(frontLight);
+  }
+  group.add(lights);
+
+  let walkFloor = -1;
+  const setWalkFloor = (index: number) => {
+    const clamped = Math.max(0, Math.min(FLOORS - 1, Math.round(index)));
+    if (clamped === walkFloor) return;
+    walkFloor = clamped;
+    frontFacades.forEach((g, i) => {
+      g.visible = i !== clamped;
+    });
+    backFacades.forEach((g, i) => {
+      g.visible = i !== clamped;
+    });
+    lights.position.y = clamped * FLOOR_H;
+  };
+  setWalkFloor(walkStore.floor);
+
+  return { group, setBuild, setWalkFloor, glass, ember };
 }
 
 /* --------------------------------- crane --------------------------------- */
@@ -1805,7 +1480,8 @@ function makeParticles(count: number) {
 
 /* -------------------------------- camera --------------------------------- */
 
-type Key = { p: number; pos: [number, number, number]; look: [number, number, number] };
+type Key = {
+  walk?: boolean; p: number; pos: [number, number, number]; look: [number, number, number] };
 
 const KEYS: Key[] = [
   { p: 0.0, pos: [78, 44, 96], look: [0, 32, 0] },
@@ -1814,39 +1490,72 @@ const KEYS: Key[] = [
   { p: 0.34, pos: [104, 36, 78], look: [0, 29, 0] },
   { p: 0.46, pos: [86, 48, 66], look: [0, 34, 0] },
   { p: 0.55, pos: [-96, 54, 82], look: [0, 34, 0] },
-  { p: 0.64, pos: [-58, 40, 58], look: [0, 30, 0] },
-  { p: 0.7, pos: [8, 28.6, 22], look: [0, 27.0, 4] },
-  { p: 0.735, pos: [1.2, 27.35, 11], look: [0, 27.2, 2] },
-  { p: 0.765, pos: [0, 27.3, 3.2], look: [0, 27.2, -2] },
-  { p: 0.795, pos: [-1.2, 27.45, 1.2], look: [-4.6, 26.9, -1.4] },
-  { p: 0.83, pos: [-2.4, 27.45, 2.4], look: [-4.6, 26.8, -2.4] },
-  { p: 0.862, pos: [-2.3, 27.45, -3.9], look: [-4.6, 26.85, -5.3] },
-  { p: 0.888, pos: [-0.6, 27.4, -3.6], look: [4.4, 26.9, -3.9] },
-  { p: 0.912, pos: [2.1, 27.55, 0.4], look: [4.0, 26.85, -4.6] },
-  { p: 0.938, pos: [0.3, 27.45, -4.4], look: [0.1, 27.5, -26] },
-  { p: 0.965, pos: [-42, 50, -60], look: [0, 27, 0] },
+  { p: 0.60, pos: [-58, 40, 58], look: [0, 30, 0] },
+  // approach: the camera climbs to whichever level was chosen
+  { p: 0.645, pos: [-34, 31, 46], look: [0, 28.0, 6], walk: true },
+  { p: 0.672, pos: [15, 28.8, 30], look: [0, 27.6, 4], walk: true },
+  { p: 0.69, pos: [4.6, 27.9, 16], look: [0, 27.4, 2], walk: true },
+  { p: 0.703, pos: [1.2, 27.35, 11], look: [0, 27.2, 2], walk: true },
+  // in through the opening, then a beat in the hall
+  { p: 0.714, pos: [1.0, 27.32, 9.2], look: [-0.4, 27.15, 2.0], walk: true },
+  { p: 0.724, pos: [0.4, 27.3, 6.2], look: [-1.2, 27.1, 1.0], walk: true },
+  { p: 0.734, pos: [0, 27.3, 3.2], look: [0, 27.2, -2], walk: true },
+  { p: 0.746, pos: [0, 27.3, 3.2], look: [-2.0, 27.0, -1.4], walk: true },
+  // living room, held
+  { p: 0.758, pos: [-1.2, 27.45, 1.2], look: [-4.6, 26.9, -1.4], walk: true },
+  { p: 0.772, pos: [-2.6, 27.45, 4.0], look: [-4.8, 26.9, -2.6], walk: true },
+  { p: 0.786, pos: [-2.6, 27.45, 4.0], look: [-4.8, 26.9, -2.6], walk: true },
+  { p: 0.8, pos: [-2.9, 27.42, 1.2], look: [-5.9, 26.9, -2.0], walk: true },
+  { p: 0.812, pos: [-2.9, 27.42, 1.2], look: [-3.2, 27.1, -2.4], walk: true },
+  // bedroom, held
+  { p: 0.826, pos: [-2.3, 27.45, -3.9], look: [-4.6, 26.85, -5.3], walk: true },
+  { p: 0.84, pos: [-2.3, 27.45, -3.9], look: [-3.6, 27.0, -5.9], walk: true },
+  { p: 0.852, pos: [-2.6, 27.42, -2.2], look: [-5.6, 26.9, -4.4], walk: true },
+  { p: 0.862, pos: [-2.6, 27.42, -2.2], look: [-5.6, 26.9, -4.4], walk: true },
+  // kitchen: slow pass, four stops
+  { p: 0.874, pos: [-0.6, 27.4, -3.6], look: [4.4, 26.9, -3.9], walk: true },
+  { p: 0.886, pos: [1.2, 27.45, -3.2], look: [4.2, 26.9, -3.3], walk: true },
+  { p: 0.898, pos: [1.2, 27.45, -3.2], look: [4.2, 26.9, -3.3], walk: true },
+  { p: 0.91, pos: [2.2, 27.5, 0.3], look: [4.2, 26.85, -4.4], walk: true },
+  { p: 0.922, pos: [2.2, 27.5, 0.3], look: [4.2, 26.85, -4.4], walk: true },
+  { p: 0.934, pos: [2.4, 27.5, -1.2], look: [3.8, 26.8, -5.4], walk: true },
+  { p: 0.944, pos: [2.4, 27.5, -1.2], look: [3.8, 26.8, -5.4], walk: true },
+  // out through the back
+  { p: 0.952, pos: [1.2, 27.45, 0.0], look: [0.2, 27.4, -6], walk: true },
+  { p: 0.96, pos: [0.3, 27.45, -4.4], look: [0.1, 27.5, -26], walk: true },
+  { p: 0.97, pos: [0.2, 27.4, -7.6], look: [0.0, 27.2, -30], walk: true },
+  { p: 0.985, pos: [-34, 42, -48], look: [0, 26, 0] },
   { p: 1.0, pos: [-62, 66, -78], look: [0, 22, 0] },
 ];
 
 const vPos = new THREE.Vector3();
 const vLook = new THREE.Vector3();
 
-export function cameraAt(p: number, outPos: THREE.Vector3, outLook: THREE.Vector3) {
+export function cameraAt(
+  p: number,
+  floor: number,
+  outPos: THREE.Vector3,
+  outLook: THREE.Vector3
+) {
   const t = clamp01(p);
+  // the walk is authored on level nine; every level shifts it by its own height
+  const dy = (Math.max(0, Math.min(FLOORS - 1, floor)) - PORTAL_FLOOR) * FLOOR_H;
   let i = 0;
   while (i < KEYS.length - 2 && t >= KEYS[i + 1].p) i++;
   const a = KEYS[i];
   const b = KEYS[i + 1];
   const raw = clamp01((t - a.p) / Math.max(0.0001, b.p - a.p));
   const e = smooth(0, 1, raw);
+  const shift = a.walk || b.walk ? dy : 0;
+  const shiftB = b.walk ? dy : shift;
   vPos.set(
     a.pos[0] + (b.pos[0] - a.pos[0]) * e,
-    a.pos[1] + (b.pos[1] - a.pos[1]) * e,
+    a.pos[1] + shift + (b.pos[1] + shiftB - (a.pos[1] + shift)) * e,
     a.pos[2] + (b.pos[2] - a.pos[2]) * e
   );
   vLook.set(
     a.look[0] + (b.look[0] - a.look[0]) * e,
-    a.look[1] + (b.look[1] - a.look[1]) * e,
+    a.look[1] + shift + (b.look[1] + shiftB - (a.look[1] + shift)) * e,
     a.look[2] + (b.look[2] - a.look[2]) * e
   );
   outPos.copy(vPos);
@@ -1857,6 +1566,7 @@ export function cameraAt(p: number, outPos: THREE.Vector3, outLook: THREE.Vector
 
 export type World = {
   update: (p: number, time: number) => void;
+  setWalkFloor: (index: number) => void;
   dispose: () => void;
 };
 
@@ -1939,5 +1649,5 @@ export function createWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, l
     pmrem.dispose();
   };
 
-  return { update, dispose };
+  return { update, dispose, setWalkFloor: building.setWalkFloor };
 }

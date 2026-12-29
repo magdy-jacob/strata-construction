@@ -7,7 +7,7 @@ import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { createWorld, cameraAt } from "@/lib/world";
-import { scrollStore } from "@/lib/store";
+import { scrollStore, walkStore, updateWalk } from "@/lib/store";
 
 export default function Scene() {
   const hostRef = useRef<HTMLDivElement>(null);
@@ -93,13 +93,15 @@ export default function Scene() {
       pointer.x += (pointer.tx - pointer.x) * 0.05;
       pointer.y += (pointer.ty - pointer.y) * 0.05;
 
-      cameraAt(p, camPos, camLook);
+      updateWalk(p);
+      const floor = walkStore.floor;
+      cameraAt(p, floor, camPos, camLook);
+      world.setWalkFloor(floor);
       camera.position.set(camPos.x + pointer.x * 1.4, camPos.y - pointer.y * 0.9, camPos.z);
       camera.lookAt(camLook);
 
       world.update(p, t);
       composer.render();
-      (window as unknown as { __progress?: number }).__progress = p;
 
       if (first) {
         first = false;

@@ -1,6 +1,7 @@
 import Scene from "@/components/Scene";
 import ScrollDirector from "@/components/ScrollDirector";
 import Hud from "@/components/Hud";
+import FloorChooser from "@/components/FloorChooser";
 
 const nav = [
   { label: "The build", href: "#build" },
@@ -36,6 +37,7 @@ export default function Page() {
     <>
       <Scene />
       <ScrollDirector />
+      <FloorChooser />
 
       <header
         data-nav
