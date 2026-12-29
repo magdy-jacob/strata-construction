@@ -59,6 +59,10 @@ export default function Scene() {
     composer.addPass(bloom);
     composer.addPass(new OutputPass());
 
+    const debugCamRaw = new URLSearchParams(location.search).get("cam");
+    const debugCam = debugCamRaw
+      ? debugCamRaw.split(",").map((v) => parseFloat(v))
+      : null;
     const camPos = new THREE.Vector3();
     const camLook = new THREE.Vector3();
     const pointer = { x: 0, y: 0, tx: 0, ty: 0 };
@@ -95,6 +99,10 @@ export default function Scene() {
       cameraAt(p, camPos, camLook);
       camera.position.set(camPos.x + pointer.x * 1.4, camPos.y - pointer.y * 0.9, camPos.z);
       camera.lookAt(camLook);
+      if (debugCam) {
+        camera.position.set(debugCam[0], debugCam[1], debugCam[2]);
+        camera.lookAt(debugCam[3], debugCam[4], debugCam[5]);
+      }
 
       world.update(p, t);
       composer.render();
