@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { doorGap, faceSide, openGroup, type Plan, type Room, type RoomKind, type Side } from "./plans";
+import { buildPremiumLiving } from "./premium";
 
 const FLOOR_H = 3.2;
 const WALL_H = FLOOR_H - 0.5;
@@ -500,6 +501,12 @@ function hallFurniture(out: GeoBag, emis: GeoBag, plan: Plan, p: Palette, v: Var
 // One finished apartment built from a plan: the hall's walls, each room's
 // walls and furniture, and a ceiling light in every room.
 export function buildApartment(plan: Plan, index: number, lowPower: boolean): THREE.Group {
+  // level 1's living room is the premium proof: real materials, shadows,
+  // curtains and detailed furniture. ?premium=0 renders the old room for a
+  // side by side comparison.
+  const premiumOff =
+    typeof window !== "undefined" && new URLSearchParams(window.location.search).get("premium") === "0";
+  const premium = index === 0 && !premiumOff ? plan.rooms.find((r) => r.kind === "living") ?? null : null;
   const group = new THREE.Group();
   const solid: GeoBag = [];
   const emis: GeoBag = [];
@@ -510,9 +517,10 @@ export function buildApartment(plan: Plan, index: number, lowPower: boolean): TH
   bx(solid, PLATE, 0.07, PLATE, 0, 0.4, 0, p.plate);
 
   hallWalls(solid, plan, p.wall);
-  for (const room of plan.rooms) roomWalls(solid, room, p.wallWarm);
+  for (const room of plan.rooms) if (room !== premium) roomWalls(solid, room, p.wallWarm);
 
   for (const room of plan.rooms) {
+    if (room === premium) continue;
     const r = room.rect;
     const hw = (r.x1 - r.x0) / 2;
     const hd = (r.z1 - r.z0) / 2;
@@ -543,6 +551,8 @@ export function buildApartment(plan: Plan, index: number, lowPower: boolean): TH
   }
 
   hallFurniture(solid, emis, plan, p, v);
+
+  if (premium) group.add(buildPremiumLiving(premium, p.wall));
 
   // skirting along every interior wall, so no wall reads as a bare panel
   const skirt = (x0: number, z0: number, x1: number, z1: number) => {
