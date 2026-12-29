@@ -1926,6 +1926,40 @@ function clearWalls(keys: Key[], plan: Plan): Key[] {
     const push = Math.min(d, 0.6 - clear + 0.05);
     return [x + ((cx - x) / d) * push, pos[1], z + ((cz - z) / d) * push];
   };
+  // and turn any frame that is looking at masonry from across the room too: a
+  // wall two metres away fills the picture just as well as one at arm's length
+  const aim = (pos: [number, number, number], look: [number, number, number]): [number, number, number] => {
+    const x = pos[0];
+    const z = pos[2];
+    const r = rects.find((rr) => x >= rr.rect.x0 && x <= rr.rect.x1 && z >= rr.rect.z0 && z <= rr.rect.z1);
+    if (!r || atDoor(r, x, z)) return look;
+    const { x0, x1, z0, z1 } = r.rect;
+    let dx = look[0] - x;
+    let dz = look[2] - z;
+    const len = Math.hypot(dx, dz) || 1;
+    dx /= len;
+    dz /= len;
+    let t = Infinity;
+    let wall: "x0" | "x1" | "z0" | "z1" = "x0";
+    if (dx > 1e-6 && (x1 - x) / dx < t) { t = (x1 - x) / dx; wall = "x1"; }
+    if (dx < -1e-6 && (x0 - x) / dx < t) { t = (x0 - x) / dx; wall = "x0"; }
+    if (dz > 1e-6 && (z1 - z) / dz < t) { t = (z1 - z) / dz; wall = "z1"; }
+    if (dz < -1e-6 && (z0 - z) / dz < t) { t = (z0 - z) / dz; wall = "z0"; }
+    if (!Number.isFinite(t) || t > 2.6) return look;
+    const ex = x + dx * t;
+    const ez = z + dz * t;
+    const midX = (x0 + x1) / 2;
+    const midZ = (z0 + z1) / 2;
+    const doorSide = r.door;
+    const throughDoor =
+      (doorSide === "front" && wall === "z1" && Math.abs(ex - midX) < 0.7) ||
+      (doorSide === "back" && wall === "z0" && Math.abs(ex - midX) < 0.7) ||
+      (doorSide === "left" && wall === "x0" && Math.abs(ez - midZ) < 0.7) ||
+      (doorSide === "right" && wall === "x1" && Math.abs(ez - midZ) < 0.7);
+    if (throughDoor) return look;
+    return [midX, look[1], midZ];
+  };
+
   const out: Key[] = [];
   for (let i = 0; i < keys.length - 1; i++) {
     const a = keys[i];
@@ -1935,21 +1969,25 @@ function clearWalls(keys: Key[], plan: Plan): Key[] {
       out.push(a);
       continue;
     }
-    out.push({ p: a.p, pos: fix(a.pos), look: a.look });
+    {
+      const pp = fix(a.pos);
+      out.push({ p: a.p, pos: pp, look: aim(pp, a.look) });
+    }
     for (let s = 1; s < 4; s++) {
       const t = s / 4;
+      const pp = fix([
+        a.pos[0] + (b.pos[0] - a.pos[0]) * t,
+        a.pos[1] + (b.pos[1] - a.pos[1]) * t,
+        a.pos[2] + (b.pos[2] - a.pos[2]) * t,
+      ]);
       out.push({
         p: a.p + (b.p - a.p) * t,
-        pos: fix([
-          a.pos[0] + (b.pos[0] - a.pos[0]) * t,
-          a.pos[1] + (b.pos[1] - a.pos[1]) * t,
-          a.pos[2] + (b.pos[2] - a.pos[2]) * t,
-        ]),
-        look: [
+        pos: pp,
+        look: aim(pp, [
           a.look[0] + (b.look[0] - a.look[0]) * t,
           a.look[1] + (b.look[1] - a.look[1]) * t,
           a.look[2] + (b.look[2] - a.look[2]) * t,
-        ],
+        ]),
       });
     }
   }
