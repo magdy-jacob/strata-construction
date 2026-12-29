@@ -2,6 +2,7 @@ import Scene from "@/components/Scene";
 import ScrollDirector from "@/components/ScrollDirector";
 import Hud from "@/components/Hud";
 import FloorChooser from "@/components/FloorChooser";
+import TourFade from "@/components/TourFade";
 
 const nav = [
   { label: "The build", href: "#build" },
@@ -38,6 +39,7 @@ export default function Page() {
       <Scene />
       <ScrollDirector />
       <FloorChooser />
+      <TourFade />
 
       <header
         data-nav
@@ -69,8 +71,8 @@ export default function Page() {
         </div>
       </header>
 
-      <div className="pointer-events-none fixed inset-0 z-[5] bg-[radial-gradient(ellipse_120%_80%_at_0%_50%,rgba(8,8,10,0.92)_0%,rgba(8,8,10,0.55)_38%,rgba(8,8,10,0)_72%)] md:bg-[radial-gradient(ellipse_80%_70%_at_0%_50%,rgba(8,8,10,0.9)_0%,rgba(8,8,10,0.45)_42%,rgba(8,8,10,0)_75%)]" />
-      <div className="pointer-events-none fixed inset-x-0 bottom-0 z-[5] h-56 bg-gradient-to-t from-ink via-ink/80 to-transparent" />
+      <div data-shade className="pointer-events-none fixed inset-0 z-[5] bg-[radial-gradient(ellipse_120%_80%_at_0%_50%,rgba(8,8,10,0.92)_0%,rgba(8,8,10,0.55)_38%,rgba(8,8,10,0)_72%)] md:bg-[radial-gradient(ellipse_80%_70%_at_0%_50%,rgba(8,8,10,0.9)_0%,rgba(8,8,10,0.45)_42%,rgba(8,8,10,0)_75%)]" />
+      <div data-shade className="pointer-events-none fixed inset-x-0 bottom-0 z-[5] h-56 bg-gradient-to-t from-ink via-ink/80 to-transparent" />
 
       <main id="top" className="relative z-10">
         {/* ------------------------------- hero ------------------------------- */}

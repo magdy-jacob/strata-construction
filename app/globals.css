@@ -56,6 +56,27 @@ body {
   background: rgba(237, 234, 227, 0.14);
 }
 
+/* the walk takes the frame: the page steps back while the camera is inside a
+   level, and comes back as it leaves. the level chip stays put. */
+main,
+header[data-nav],
+[data-shade] {
+  transition: opacity 800ms ease;
+}
+
+body[data-tour="inside"] main,
+body[data-tour="inside"] [data-shade] {
+  opacity: 0.03;
+}
+
+body[data-tour="inside"] main {
+  pointer-events: none;
+}
+
+body[data-tour="inside"] header[data-nav] {
+  opacity: 0.08;
+}
+
 /* scrollbar */
 ::-webkit-scrollbar {
   width: 8px;
