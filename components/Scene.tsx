@@ -99,7 +99,7 @@ export default function Scene() {
 
       world.update(p, t);
       composer.render();
-      (window as unknown as { __progress?: number; __setP?: (v: number) => void }).__progress = p;
+      (window as unknown as { __progress?: number }).__progress = p;
 
       if (first) {
         first = false;
