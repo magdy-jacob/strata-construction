@@ -109,8 +109,8 @@ export function premiumCamera(room: Room): { pos: [number, number, number]; look
     cz - x * sin + z * cos,
   ];
   return {
-    pos: toWorld(0.35, 1.56, PREMIUM_ROOM.d / 2 - 0.35),
-    look: toWorld(0.95, 1.12, -PREMIUM_ROOM.d / 2 + 1.1),
+    pos: toWorld(-0.95, 1.58, PREMIUM_ROOM.d / 2 - 0.3),
+    look: toWorld(0.55, 1.16, -PREMIUM_ROOM.d / 2 + 1.1),
   };
 }
 
@@ -147,7 +147,7 @@ export function buildPremiumLiving(room: Room, wallColor: string) {
   });
 
   const floorMat = new THREE.MeshStandardMaterial({
-    ...use(a?.floor, woodMaps("#9c8467", "#6d5945")),
+    ...use(a?.floor, woodMaps("#b98a5c", "#7a5233")),
     color: new THREE.Color("#c9a173"),
     roughness: 0.8,
     metalness: 0,
@@ -432,11 +432,11 @@ export function buildPremiumLiving(room: Room, wallColor: string) {
 
   // --------------------------------------------------------------------- art
   const frameMat = new THREE.MeshStandardMaterial({ color: "#221d19", roughness: 0.5 });
-  const canvasMat = new THREE.MeshStandardMaterial({ color: "#cfc7b6", roughness: 0.9 });
+  const canvasMat = new THREE.MeshStandardMaterial({ color: "#6f6350", roughness: 0.92 });
   const art = new THREE.Group();
-  art.add(boxMesh({ w: 0.06, h: 1.05, d: 1.3, x: 0, y: 0, z: 0 }, frameMat));
-  art.add(boxMesh({ w: 0.02, h: 0.94, d: 1.18, x: -0.04, y: 0, z: 0 }, canvasMat, false));
-  art.position.set(hx - 0.06, floorY + 1.72, -0.55);
+  art.add(boxMesh({ w: 0.08, h: 1.0, d: 1.3, x: 0, y: 0, z: 0 }, frameMat));
+  art.add(boxMesh({ w: 0.02, h: 0.84, d: 1.14, x: -0.05, y: 0, z: 0 }, canvasMat, false));
+  art.position.set(hx - 0.26, floorY + 1.66, -2.1);
   g.add(art);
 
   // --------------------------------------------------------------- curtains
@@ -476,7 +476,7 @@ export function buildPremiumLiving(room: Room, wallColor: string) {
 
   // ---------------------------------------------------------------- lighting
   // the sun comes in through the glazed end and rakes across the right wall
-  const sun = new THREE.DirectionalLight("#ffb46e", 4.6);
+  const sun = new THREE.DirectionalLight("#ffc089", 3.8);
   sun.position.set(-hx - 4.5, floorY + 1.55, -hz - 2.5);
   sun.target.position.set(hx - 0.15, floorY + 1.5, hz - 1.6);
   sun.castShadow = true;
@@ -506,10 +506,25 @@ export function buildPremiumLiving(room: Room, wallColor: string) {
   sofaLight.target.position.set(sofaX, floorY + 0.5, sofaZ);
   g.add(sofaLight);
   g.add(sofaLight.target);
-  g.add(new THREE.HemisphereLight("#dfeaff", "#7a6249", 0.3));
-  const fill = new THREE.PointLight("#ffe3c4", 4, 9, 2);
+  g.add(new THREE.HemisphereLight("#e6eefc", "#b08a63", 0.5));
+  const fill = new THREE.PointLight("#ffe3c4", 3, 9, 2);
   fill.position.set(-0.4, floorY + 2.35, hz - 1.3);
   g.add(fill);
+
+  // bounce: the floor throws warm light up onto the sofa front and the table
+  const bounceFloor = new THREE.PointLight("#ffcda2", 1.4, 8, 2);
+  bounceFloor.position.set(sofaX - 1.0, floorY + 0.12, sofaZ + 0.5);
+  g.add(bounceFloor);
+
+  // bounce: the sunlit floor lifts the right wall so it is not dead cream
+  const bounceWall = new THREE.PointLight("#ffd6ad", 0.9, 7, 2);
+  bounceWall.position.set(hx - 1.1, floorY + 0.55, sofaZ + 1.4);
+  g.add(bounceWall);
+
+  // a soft low fill from the window end so the sofa's front face reads
+  const windowFill = new THREE.PointLight("#e8eefc", 1.4, 9, 2);
+  windowFill.position.set(-hx + 1.2, floorY + 1.4, hz - 0.9);
+  g.add(windowFill);
 
   return g;
 }

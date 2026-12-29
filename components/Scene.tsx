@@ -32,7 +32,7 @@ export default function Scene() {
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, isMobile ? 1.6 : 2));
     renderer.setSize(host.clientWidth, host.clientHeight);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 0.82;
+    renderer.toneMappingExposure = 0.68;
     renderer.shadowMap.enabled = !isMobile;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     host.appendChild(renderer.domElement);
@@ -53,7 +53,7 @@ export default function Scene() {
     const assetsReady = loadAssets()
       .then((a) => {
         scene.environment = a.env;
-        scene.environmentIntensity = 0.5;
+        scene.environmentIntensity = 0.65;
       })
       .catch(() => undefined);
 
@@ -100,7 +100,7 @@ export default function Scene() {
     if (params.has("hero")) {
       const room = planFor(0).rooms.find((r) => r.kind === "living");
       if (room) {
-        camera.fov = 48;
+        camera.fov = 56;
         camera.updateProjectionMatrix();
         const c = premiumCamera(room);
         hero = { pos: new THREE.Vector3(...c.pos), look: new THREE.Vector3(...c.look) };
