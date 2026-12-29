@@ -1801,6 +1801,72 @@ function keysFor(plan: Plan, floor: number): Key[] {
   keys.push({ p: 0.988, pos: [-34, 42, -48], look: [0, 26, 0] });
   keys.push({ p: 1.0, pos: [-62, 66, -78], look: [0, 22, 0] });
 
+  // A stop aimed at a wall half a metre away is a blank panel, whatever the
+  // path did to get there. Walk the keys and, wherever the lens is looking at
+  // masonry from closer than a metre, turn it to the middle of the room it is
+  // standing in. Rays that leave through the room's own doorway are left
+  // alone: that is the camera walking out, not staring at a wall.
+  const rects = [...plan.rooms.map((r) => ({ rect: r.rect, door: r.door as string | undefined })), { rect: plan.hall, door: undefined }];
+  for (let ki = 0; ki < keys.length; ki++) {
+    const k = keys[ki];
+    if (k.p < WALK_FROM || k.p > WALK_TO) continue;
+    // a hold is the frame the viewer actually looks at: the camera stands
+    // still here, so it must not be left staring at the door it came in by
+    const prevKey = keys[ki - 1];
+    const isHold =
+      !!prevKey && prevKey.pos[0] === k.pos[0] && prevKey.pos[2] === k.pos[2];
+    let x = k.pos[0];
+    let z = k.pos[2];
+    const hitRect = rects.find(
+      (r) => x >= r.rect.x0 && x <= r.rect.x1 && z >= r.rect.z0 && z <= r.rect.z1
+    );
+    if (!hitRect) continue;
+    const { x0, x1, z0, z1 } = hitRect.rect;
+    // a stop standing 30 cm off a wall shows nothing but wall at this lens, so
+    // back the holds off it: push the standing position in towards the middle
+    // of the room until there is room to see the room
+    if (isHold) {
+      const clear = Math.min(x - x0, x1 - x, z - z0, z1 - z);
+      if (clear < 0.7) {
+        const cx = (x0 + x1) / 2;
+        const cz = (z0 + z1) / 2;
+        const d = Math.hypot(cx - x, cz - z);
+        const push = Math.min(d, 0.7 - clear + 0.15);
+        if (d > 0.01) {
+          const nx = x + ((cx - x) / d) * push;
+          const nz = z + ((cz - z) / d) * push;
+          k.pos = [nx, k.pos[1], nz];
+          x = nx;
+          z = nz;
+        }
+      }
+    }
+    let dx = k.look[0] - x;
+    let dz = k.look[2] - z;
+    const len = Math.hypot(dx, dz) || 1;
+    dx /= len;
+    dz /= len;
+    let t = Infinity;
+    let wall: "x0" | "x1" | "z0" | "z1" = "x0";
+    if (dx > 1e-6 && (x1 - x) / dx < t) { t = (x1 - x) / dx; wall = "x1"; }
+    if (dx < -1e-6 && (x0 - x) / dx < t) { t = (x0 - x) / dx; wall = "x0"; }
+    if (dz > 1e-6 && (z1 - z) / dz < t) { t = (z1 - z) / dz; wall = "z1"; }
+    if (dz < -1e-6 && (z0 - z) / dz < t) { t = (z0 - z) / dz; wall = "z0"; }
+    if (!Number.isFinite(t) || t > 1.2) continue;
+    const doorSide = hitRect.door;
+    const ex = x + dx * t;
+    const ez = z + dz * t;
+    const midX = (x0 + x1) / 2;
+    const midZ = (z0 + z1) / 2;
+    const throughDoor =
+      (doorSide === "front" && wall === "z1" && Math.abs(ex - midX) < 0.7) ||
+      (doorSide === "back" && wall === "z0" && Math.abs(ex - midX) < 0.7) ||
+      (doorSide === "left" && wall === "x0" && Math.abs(ez - midZ) < 0.7) ||
+      (doorSide === "right" && wall === "x1" && Math.abs(ez - midZ) < 0.7);
+    if (throughDoor && !isHold) continue;
+    k.look = [midX, k.look[1], midZ];
+  }
+
   return keys;
 }
 
