@@ -6,7 +6,7 @@ import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
-import { createWorld, cameraAt } from "@/lib/world";
+import { createWorld } from "@/lib/world";
 import { scrollStore, walkStore, updateWalk } from "@/lib/store";
 
 export default function Scene() {
@@ -95,8 +95,8 @@ export default function Scene() {
 
       updateWalk(p);
       const floor = walkStore.floor;
-      cameraAt(p, floor, camPos, camLook);
       world.setWalkFloor(floor);
+      world.cameraAt(p, camPos, camLook);
       camera.position.set(camPos.x + pointer.x * 1.4, camPos.y - pointer.y * 0.9, camPos.z);
       camera.lookAt(camLook);
 

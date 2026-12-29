@@ -1,9 +1,12 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { doorGap, type Plan, type Room, type RoomKind, type Side } from "./plans";
 
 const FLOOR_H = 3.2;
 const WALL_H = FLOOR_H - 0.5;
 const WALL_Y = WALL_H / 2 + 0.42;
+const WALL_T = 0.16;
+const PLATE = 12.6;
 
 type GeoBag = THREE.BufferGeometry[];
 
@@ -35,7 +38,8 @@ function bx(
   out.push(tinted(g, color));
 }
 
-// one panel per palette, so every floor has its own tones
+/* ------------------------------- palettes -------------------------------- */
+
 type Palette = {
   wall: string;
   wallWarm: string;
@@ -51,89 +55,50 @@ type Palette = {
   art: [string, string, string];
   runner: string;
   green: string;
+  tile: string;
 };
 
 const PALETTES: Palette[] = [
   {
-    wall: "#cfc6b6",
-    wallWarm: "#c3b7a4",
-    plate: "#8a6f52",
-    sofa: "#5f6b6b",
-    accent: "#b06a4a",
-    wood: "#8a6a45",
-    woodDark: "#6f5236",
-    linen: "#e6ded0",
-    stone: "#c9c3b6",
-    fronts: "#dfd7c8",
-    islandWood: "#8a6a45",
-    art: ["#2f2c29", "#d9cdb8", "#c8b8a0"],
-    runner: "#8d7f6d",
-    green: "#3d5a3a",
+    wall: "#cfc6b6", wallWarm: "#c3b7a4", plate: "#8a6f52", sofa: "#5f6b6b",
+    accent: "#b06a4a", wood: "#8a6a45", woodDark: "#6f5236", linen: "#e6ded0",
+    stone: "#c9c3b6", fronts: "#dfd7c8", islandWood: "#8a6a45",
+    art: ["#2f2c29", "#d9cdb8", "#c8b8a0"], runner: "#8d7f6d", green: "#3d5a3a",
+    tile: "#cdd2d4",
   },
   {
-    wall: "#c8bfae",
-    wallWarm: "#bcae9a",
-    plate: "#7f6647",
-    sofa: "#5c6470",
-    accent: "#a35c48",
-    wood: "#7d5f3f",
-    woodDark: "#5f4529",
-    linen: "#e9e2d4",
-    stone: "#cfc8ba",
-    fronts: "#d8d0c0",
-    islandWood: "#7f6242",
-    art: ["#26282c", "#cfc3ae", "#b9a893"],
-    runner: "#7a6f60",
-    green: "#35502f",
+    wall: "#c8bfae", wallWarm: "#bcae9a", plate: "#7f6647", sofa: "#5c6470",
+    accent: "#a35c48", wood: "#7d5f3f", woodDark: "#5f4529", linen: "#e9e2d4",
+    stone: "#cfc8ba", fronts: "#d8d0c0", islandWood: "#7f6242",
+    art: ["#26282c", "#cfc3ae", "#b9a893"], runner: "#7a6f60", green: "#35502f",
+    tile: "#c6cbcd",
   },
   {
-    wall: "#d3c9b8",
-    wallWarm: "#c8bca6",
-    plate: "#93785a",
-    sofa: "#6b6157",
-    accent: "#8d6a4a",
-    wood: "#96794f",
-    woodDark: "#6b5233",
-    linen: "#efe7d9",
-    stone: "#c2bbae",
-    fronts: "#e4dccb",
-    islandWood: "#96764e",
-    art: ["#33302b", "#e0d4bf", "#c9b9a1"],
-    runner: "#8a7c6a",
-    green: "#40573a",
+    wall: "#d3c9b8", wallWarm: "#c8bca6", plate: "#93785a", sofa: "#6b6157",
+    accent: "#8d6a4a", wood: "#96794f", woodDark: "#6b5233", linen: "#efe7d9",
+    stone: "#c2bbae", fronts: "#e4dccb", islandWood: "#96764e",
+    art: ["#33302b", "#e0d4bf", "#c9b9a1"], runner: "#8a7c6a", green: "#40573a",
+    tile: "#d2d6d8",
   },
   {
-    wall: "#c1b8a6",
-    wallWarm: "#b6a894",
-    plate: "#75604a",
-    sofa: "#4f5b57",
-    accent: "#a8563f",
-    wood: "#7a5c3d",
-    woodDark: "#5b4229",
-    linen: "#e2dacb",
-    stone: "#d3ccbe",
-    fronts: "#cfc7b7",
-    islandWood: "#6f5236",
-    art: ["#242629", "#cabdA8", "#b0a08b"],
-    runner: "#6f6455",
-    green: "#2f4a2b",
+    wall: "#c1b8a6", wallWarm: "#b6a894", plate: "#75604a", sofa: "#4f5b57",
+    accent: "#a8563f", wood: "#7a5c3d", woodDark: "#5b4229", linen: "#e2dacb",
+    stone: "#d3ccbe", fronts: "#cfc7b7", islandWood: "#6f5236",
+    art: ["#242629", "#cabdA8", "#b0a08b"], runner: "#6f6455", green: "#2f4a2b",
+    tile: "#c9ced1",
   },
 ];
 
-function paletteFor(index: number) {
-  return PALETTES[index % PALETTES.length];
-}
+const paletteFor = (index: number) => PALETTES[index % PALETTES.length];
 
-// per-floor furniture choices, so no two levels are furnished the same way
 function variantFor(index: number) {
   const n = index;
   return {
-    frontRoom: (["dining", "study", "lounge", "library"] as const)[n % 4],
+    cornerSofa: n % 5 === 0,
     secondArmchair: n % 4 === 1,
     floorLamp: n % 2 === 1,
     plant: n % 3 !== 1,
     bookshelf: n % 3 === 1,
-    cornerSofa: n % 5 === 0,
     benchInHall: n % 2 === 0,
     mirrorInHall: n % 3 !== 0,
     kingBed: n % 2 === 0,
@@ -143,227 +108,343 @@ function variantFor(index: number) {
     tallHood: n % 3 === 0,
     artCount: 2 + (n % 2),
     sinkRight: n % 2 === 0,
+    basinSide: n % 2 === 0 ? -1 : 1,
   };
 }
 
-/* ------------------------------- rooms ---------------------------------- */
+type Variant = ReturnType<typeof variantFor>;
 
-function living(out: GeoBag, emis: GeoBag, screens: GeoBag, p: Palette, v: ReturnType<typeof variantFor>) {
-  const cx = -3.2;
-  const cz = -1.9;
-  // sofa against the window side, facing the media wall
-  bx(out, 2.6, 0.4, 0.95, cx, 0.62, cz, p.sofa);
-  bx(out, 2.6, 0.6, 0.22, cx, 0.86, cz + 0.38, p.sofa);
-  bx(out, 0.24, 0.5, 0.95, cx - 1.3, 0.8, cz, p.sofa);
-  bx(out, 0.24, 0.5, 0.95, cx + 1.3, 0.8, cz, p.sofa);
-  bx(out, 0.6, 0.14, 0.6, cx - 0.55, 0.89, cz, p.linen);
-  bx(out, 0.6, 0.14, 0.6, cx + 0.55, 0.89, cz, p.linen);
-  if (v.cornerSofa) {
-    bx(out, 0.95, 0.4, 1.6, cx - 1.7, 0.62, cz + 1.1, p.sofa);
-    bx(out, 0.6, 0.14, 0.6, cx - 1.7, 0.89, cz + 1.4, p.linen);
+/* --------------------------------- walls --------------------------------- */
+
+type Gap = { at: number; width: number };
+
+// an axis-aligned run of wall, with doorway gaps cut out of it
+function wallRun(out: GeoBag, x0: number, z0: number, x1: number, z1: number, gaps: Gap[], color: string) {
+  const horizontal = Math.abs(z1 - z0) < 0.001;
+  const a = horizontal ? Math.min(x0, x1) : Math.min(z0, z1);
+  const b = horizontal ? Math.max(x0, x1) : Math.max(z0, z1);
+  const fixed = horizontal ? z0 : x0;
+  const cuts = gaps
+    .map((g) => [Math.max(a, g.at - g.width / 2), Math.min(b, g.at + g.width / 2)] as [number, number])
+    .filter(([s, e]) => e > s)
+    .sort((p, q) => p[0] - q[0]);
+
+  let cursor = a;
+  const emit = (s: number, e: number) => {
+    if (e - s < 0.05) return;
+    if (horizontal) bx(out, e - s, WALL_H, WALL_T, (s + e) / 2, WALL_Y, fixed, color);
+    else bx(out, WALL_T, WALL_H, e - s, fixed, WALL_Y, (s + e) / 2, color);
+  };
+  for (const [s, e] of cuts) {
+    if (s > cursor) emit(cursor, s);
+    cursor = Math.max(cursor, e);
   }
-  bx(out, 1.15, 0.06, 0.65, cx, 0.56, cz - 1.0, p.woodDark);
-  bx(out, 2.6, 0.02, 1.6, cx, 0.45, cz - 0.2, p.accent);
-  // media wall
-  bx(out, 0.22, 1.9, 2.2, -6.1, 1.35, -2.0, p.wood);
-  bx(out, 0.1, 1.5, 2.4, -6.05, 1.9, -2.0, "#12161a");
-  const tv = new THREE.PlaneGeometry(2.2, 1.25);
-  tv.rotateY(Math.PI / 2);
-  tv.translate(-5.98, 1.9, -2.0);
-  screens.push(tv);
-  bx(out, 0.3, 0.42, 1.9, -5.95, 0.62, -2.0, p.woodDark);
-  if (v.secondArmchair) {
-    bx(out, 0.9, 0.4, 0.9, -3.2, 0.62, -3.6, p.accent);
-    bx(out, 0.9, 0.5, 0.2, -3.2, 0.85, -3.95, p.accent);
-  }
-  if (v.bookshelf) {
-    bx(out, 0.4, 1.9, 2.2, -1.95, 1.4, -4.6, p.wood);
-    for (let s = 0; s < 4; s++) {
-      bx(out, 0.36, 0.04, 2.0, -1.95, 0.6 + s * 0.44, -4.6, p.woodDark);
+  emit(cursor, b);
+}
+
+const onPlateEdge = (v: number) => Math.abs(Math.abs(v) - PLATE / 2) < 0.001;
+
+// the hall's walls: interior boundaries get doorways, the entry and exit get a
+// full width opening, and the plate edge stays as glass
+function hallWalls(out: GeoBag, plan: Plan, color: string) {
+  const { hall } = plan;
+  const sides: Side[] = ["front", "back", "left", "right"];
+  for (const side of sides) {
+    const horizontal = side === "front" || side === "back";
+    const line = side === "front" ? hall.z1 : side === "back" ? hall.z0 : side === "left" ? hall.x0 : hall.x1;
+    if (onPlateEdge(line)) continue;
+    const gaps: Gap[] = [];
+    if (plan.entry === side || plan.exit === side) {
+      const mid = horizontal ? (hall.x0 + hall.x1) / 2 : (hall.z0 + hall.z1) / 2;
+      gaps.push({ at: mid, width: 2.6 });
     }
+    for (const room of plan.rooms) {
+      const r = room.rect;
+      const shared =
+        room.door === side &&
+        (horizontal
+          ? Math.abs((side === "front" ? r.z0 : r.z1) - line) < 0.001
+          : Math.abs((side === "left" ? r.x1 : r.x0) - line) < 0.001);
+      if (!shared) continue;
+      gaps.push({ at: horizontal ? (r.x0 + r.x1) / 2 : (r.z0 + r.z1) / 2, width: doorGap });
+    }
+    if (horizontal) wallRun(out, hall.x0, line, hall.x1, line, gaps, color);
+    else wallRun(out, line, hall.z0, line, hall.z1, gaps, color);
+  }
+}
+
+// a room's own walls: the plate edge is glass, the door side gets a doorway,
+// everything else is solid
+function roomWalls(out: GeoBag, room: Room, color: string) {
+  const r = room.rect;
+  const sides: Side[] = ["front", "back", "left", "right"];
+  for (const side of sides) {
+    const horizontal = side === "front" || side === "back";
+    const line = side === "front" ? r.z1 : side === "back" ? r.z0 : side === "left" ? r.x0 : r.x1;
+    if (onPlateEdge(line)) continue;
+    const gaps: Gap[] = [];
+    if (room.door === side) {
+      gaps.push({ at: horizontal ? (r.x0 + r.x1) / 2 : (r.z0 + r.z1) / 2, width: doorGap });
+    }
+    if (horizontal) wallRun(out, r.x0, line, r.x1, line, gaps, color);
+    else wallRun(out, line, r.z0, line, r.z1, gaps, color);
+  }
+}
+
+/* ------------------------------ room kits -------------------------------- */
+// Kits are authored with the wall the furniture backs onto at local -z, and
+// are rotated into place so the kit's back sits against the room's face side.
+
+const rotationFor = (face: Side) =>
+  face === "back" ? 0 : face === "front" ? Math.PI : face === "left" ? Math.PI / 2 : -Math.PI / 2;
+
+type KitArgs = {
+  out: GeoBag;
+  emis: GeoBag;
+  screens: GeoBag;
+  p: Palette;
+  v: Variant;
+  hw: number;
+  hd: number;
+};
+
+function livingKit({ out, emis, screens, p, v, hw, hd }: KitArgs) {
+  const sofaW = Math.min(2.6, hw * 2 - 1.0);
+  const backZ = -hd + 0.5;
+  bx(out, sofaW, 0.4, 0.95, 0, 0.62, backZ, p.sofa);
+  bx(out, sofaW, 0.6, 0.22, 0, 0.86, backZ - 0.36, p.sofa);
+  bx(out, 0.24, 0.5, 0.95, -sofaW / 2 + 0.12, 0.8, backZ, p.sofa);
+  bx(out, 0.24, 0.5, 0.95, sofaW / 2 - 0.12, 0.8, backZ, p.sofa);
+  bx(out, 0.6, 0.14, 0.6, -sofaW / 4, 0.89, backZ, p.linen);
+  bx(out, 0.6, 0.14, 0.6, sofaW / 4, 0.89, backZ, p.linen);
+  bx(out, 1.15, 0.06, 0.65, 0, 0.56, backZ + 1.0, p.woodDark);
+  bx(out, Math.min(2.8, hw * 2 - 0.6), 0.02, 1.7, 0, 0.45, backZ + 1.1, p.accent);
+  // media wall on the side, facing across the room
+  bx(out, 0.24, 1.9, Math.min(2.2, hd * 2 - 1.2), -hw + 0.16, 1.35, 0, p.wood);
+  bx(out, 0.1, 1.5, Math.min(2.2, hd * 2 - 1.4), -hw + 0.3, 1.9, 0, "#12161a");
+  const tv = new THREE.PlaneGeometry(Math.min(2.1, hd * 2 - 1.5), 1.2);
+  tv.rotateY(Math.PI / 2);
+  tv.translate(-hw + 0.36, 1.9, 0);
+  screens.push(tv);
+  bx(out, 0.3, 0.42, Math.min(1.9, hd * 2 - 1.6), -hw + 0.42, 0.62, 0, p.woodDark);
+  if (v.cornerSofa) {
+    bx(out, 0.95, 0.4, 1.5, -hw + 0.75, 0.62, backZ + 0.9, p.sofa);
+    bx(out, 0.6, 0.14, 0.6, -hw + 0.75, 0.89, backZ + 1.1, p.linen);
+  }
+  if (v.secondArmchair) {
+    bx(out, 0.9, 0.4, 0.9, hw - 1.0, 0.62, backZ + 1.5, p.accent);
+    bx(out, 0.9, 0.5, 0.2, hw - 1.0, 0.85, backZ + 1.05, p.accent);
   }
   if (v.plant) {
-    bx(out, 0.42, 0.4, 0.42, -5.6, 0.6, -0.1, "#6d6155");
-    bx(out, 0.5, 0.5, 0.5, -5.6, 1.0, -0.1, p.green);
-    bx(out, 0.34, 0.42, 0.34, -5.6, 1.42, -0.1, p.green);
+    bx(out, 0.42, 0.4, 0.42, hw - 0.55, 0.6, -hd + 0.55, "#6d6155");
+    bx(out, 0.5, 0.5, 0.5, hw - 0.55, 1.0, -hd + 0.55, p.green);
+    bx(out, 0.34, 0.42, 0.34, hw - 0.55, 1.42, -hd + 0.55, p.green);
   }
   if (v.floorLamp) {
-    bx(out, 0.05, 1.5, 0.05, -5.7, 1.15, -3.4, "#3a3632");
-    bx(out, 0.42, 0.28, 0.42, -5.7, 1.95, -3.4, p.linen);
+    bx(out, 0.05, 1.5, 0.05, -hw + 0.7, 1.15, backZ + 1.9, "#3a3632");
+    bx(out, 0.42, 0.28, 0.42, -hw + 0.7, 1.95, backZ + 1.9, p.linen);
     const shade = new THREE.PlaneGeometry(0.4, 0.26);
     shade.rotateX(Math.PI / 2);
-    shade.translate(-5.7, 1.82, -3.4);
+    shade.translate(-hw + 0.7, 1.82, backZ + 1.9);
     emis.push(shade);
   }
   // art over the sofa
-  bx(out, 0.05, 1.1, 1.6, -1.92, 1.95, -1.9, p.art[0]);
-  bx(out, 0.04, 0.95, 1.45, -1.95, 1.95, -1.9, p.art[1]);
+  bx(out, Math.min(1.6, hw * 2 - 1.2), 1.0, 0.05, 0, 1.95, -hd + 0.1, p.art[0]);
+  bx(out, Math.min(1.45, hw * 2 - 1.35), 0.86, 0.04, 0, 1.95, -hd + 0.14, p.art[1]);
 }
 
-function bedroom(out: GeoBag, p: Palette, v: ReturnType<typeof variantFor>) {
-  const cx = -3.6;
-  const cz = -4.9;
-  const bedW = v.kingBed ? 1.9 : 1.6;
-  bx(out, bedW, 0.3, 1.95, cx, 0.54, cz, p.woodDark);
-  bx(out, bedW - 0.1, 0.18, 1.88, cx, 0.77, cz, p.linen);
-  bx(out, bedW - 0.08, 0.12, 1.1, cx, 0.87, cz + 0.35, p.accent);
-  bx(out, bedW + 0.1, 0.85, 0.1, cx, 0.82, cz - 1.05, p.wood);
-  bx(out, 0.52, 0.14, 0.3, cx - 0.34, 0.92, cz - 0.7, p.stone);
-  bx(out, 0.52, 0.14, 0.3, cx + 0.34, 0.92, cz - 0.7, p.stone);
-  bx(out, 0.44, 0.46, 0.4, cx - 1.08, 0.62, cz - 0.95, p.wood);
-  bx(out, 0.44, 0.46, 0.4, cx + 1.08, 0.62, cz - 0.95, p.wood);
-  // wardrobe on the outer wall
-  bx(out, 1.2, 2.0, 0.55, -5.5, 1.4, -4.4, p.wood);
-  bx(out, 0.03, 1.9, 0.5, -5.5, 1.4, -4.11, p.woodDark);
+function bedroomKit({ out, p, v, hw, hd }: KitArgs) {
+  const bedW = Math.min(v.kingBed ? 1.9 : 1.6, hw * 2 - 1.4);
+  const cz = -hd + 1.6;
+  bx(out, bedW, 0.3, 1.95, 0, 0.54, cz, p.woodDark);
+  bx(out, bedW - 0.1, 0.18, 1.88, 0, 0.77, cz, p.linen);
+  bx(out, bedW - 0.08, 0.12, 1.1, 0, 0.87, cz + 0.35, p.accent);
+  bx(out, bedW + 0.1, 0.85, 0.1, 0, 0.82, cz - 1.05, p.wood);
+  bx(out, 0.52, 0.14, 0.3, -bedW / 2 - 0.28, 0.92, cz - 0.7, p.stone);
+  bx(out, 0.52, 0.14, 0.3, bedW / 2 + 0.28, 0.92, cz - 0.7, p.stone);
+  bx(out, 0.44, 0.46, 0.4, -bedW / 2 - 0.42, 0.62, cz - 0.95, p.wood);
+  bx(out, 0.44, 0.46, 0.4, bedW / 2 + 0.42, 0.62, cz - 0.95, p.wood);
+  bx(out, 1.2, 2.0, 0.55, hw - 0.5, 1.4, -hd + 1.2, p.wood);
+  bx(out, 0.03, 1.9, 0.5, hw - 0.5, 1.4, -hd + 1.5, p.woodDark);
   if (v.dresser) {
-    bx(out, 0.5, 0.8, 1.4, -6.0, 0.82, -2.6, p.wood);
-    bx(out, 0.52, 0.05, 1.44, -6.0, 1.24, -2.6, p.stone);
+    bx(out, 1.4, 0.8, 0.5, 0, 0.82, hd - 0.45, p.wood);
+    bx(out, 1.44, 0.05, 0.52, 0, 1.24, hd - 0.45, p.stone);
   }
-  if (v.rugInBedroom) {
-    bx(out, 2.4, 0.02, 1.5, -3.9, 0.45, -4.3, p.runner);
-  }
-  // art above the headboard
-  bx(out, 1.3, 0.8, 0.05, -3.6, 2.0, -6.08, p.art[0]);
-  bx(out, 1.15, 0.66, 0.04, -3.6, 2.0, -6.05, p.art[2]);
-  if (v.artCount > 2) {
-    bx(out, 0.05, 0.9, 1.1, -6.02, 1.95, -4.9, p.art[0]);
-    bx(out, 0.04, 0.74, 0.95, -5.99, 1.95, -4.9, p.art[1]);
-  }
+  if (v.rugInBedroom) bx(out, 2.4, 0.02, 1.5, 0, 0.45, cz + 0.9, p.runner);
+  bx(out, Math.min(1.3, hw * 2 - 1.4), 0.8, 0.05, 0, 2.0, -hd + 0.1, p.art[0]);
+  bx(out, Math.min(1.15, hw * 2 - 1.55), 0.66, 0.04, 0, 2.0, -hd + 0.14, p.art[2]);
 }
 
-function kitchen(out: GeoBag, emis: GeoBag, p: Palette, v: ReturnType<typeof variantFor>) {
-  // run along the back wall
-  bx(out, 2.9, 0.82, 0.66, 3.95, 0.81, -5.86, p.stone);
-  bx(out, 3.0, 0.06, 0.74, 3.95, 1.25, -5.84, p.stone);
-  for (const dx of [-0.95, -0.32, 0.32, 0.95]) {
-    bx(out, 0.02, 0.74, 0.03, 3.95 + dx, 0.8, -5.52, "#8f887c");
+function kitchenKit({ out, emis, p, v, hw, hd }: KitArgs) {
+  const runW = Math.min(3.0, hw * 2 - 1.0);
+  const runZ = -hd + 0.36;
+  bx(out, runW, 0.82, 0.66, 0, 0.81, runZ, p.stone);
+  bx(out, runW + 0.1, 0.06, 0.74, 0, 1.25, runZ + 0.02, p.stone);
+  for (const t of [-0.32, 0, 0.32]) {
+    bx(out, 0.02, 0.74, 0.03, runW * t, 0.8, runZ + 0.32, "#8f887c");
   }
-  bx(out, 2.9, 0.02, 0.03, 3.95, 1.02, -5.52, "#8f887c");
-  // splashback and uppers
-  bx(out, 2.9, 0.6, 0.04, 3.95, 1.58, -6.14, p.fronts);
-  bx(out, 2.9, 0.62, 0.36, 3.95, 2.14, -6.02, p.wood);
-  for (const dx of [-0.95, 0, 0.95]) {
-    bx(out, 0.02, 0.58, 0.03, 3.95 + dx, 2.14, -5.83, p.woodDark);
+  bx(out, runW, 0.02, 0.03, 0, 1.02, runZ + 0.32, "#8f887c");
+  bx(out, runW, 0.6, 0.04, 0, 1.58, -hd + 0.08, p.fronts);
+  bx(out, runW, 0.62, 0.36, 0, 2.14, -hd + 0.2, p.wood);
+  for (const t of [-0.34, 0, 0.34]) {
+    bx(out, 0.02, 0.58, 0.03, runW * t, 2.14, -hd + 0.39, p.woodDark);
   }
-  // hob
-  bx(out, 0.62, 0.02, 0.5, 3.95, 1.29, -5.84, "#1b1e22");
-  // sink and tap, offset by floor
-  const sx = 3.95 + (v.sinkRight ? 0.85 : -0.85);
-  bx(out, 0.5, 0.03, 0.4, sx, 1.27, -5.84, "#b9bdc2");
-  bx(out, 0.05, 0.28, 0.05, sx, 1.42, -6.05, "#b9bdc2");
-  bx(out, 0.16, 0.04, 0.05, sx, 1.56, -5.99, "#b9bdc2");
-  // fridge
-  bx(out, 0.72, 1.9, 0.72, 5.6, 1.35, -5.8, "#9aa0a8");
-  // island with fronts and a worktop overhang
-  bx(out, 1.7, 0.84, 0.9, 3.6, 0.82, -3.1, p.islandWood);
-  bx(out, 1.84, 0.06, 1.02, 3.6, 1.27, -3.1, p.stone);
-  for (const dx of [-0.56, 0, 0.56]) {
-    bx(out, 0.02, 0.76, 0.03, 3.6 + dx, 0.8, -2.63, p.woodDark);
+  // hob and sink on the run
+  bx(out, 0.62, 0.02, 0.5, -runW * 0.22, 1.29, runZ + 0.02, "#1b1e22");
+  const sinkX = runW * (v.sinkRight ? 0.26 : -0.4);
+  bx(out, 0.5, 0.03, 0.4, sinkX, 1.27, runZ + 0.02, "#b9bdc2");
+  bx(out, 0.05, 0.28, 0.05, sinkX, 1.42, runZ - 0.2, "#b9bdc2");
+  // fridge in the far corner
+  bx(out, 0.72, 1.9, 0.72, hw - 0.55, 1.35, -hd + 0.55, "#9aa0a8");
+  // island parallel to the run, with fronts, worktop, hood and stools
+  const islW = Math.min(1.8, hw * 2 - 2.4);
+  const islZ = -hd + 2.5;
+  bx(out, islW, 0.84, 0.9, 0, 0.82, islZ, p.islandWood);
+  bx(out, islW + 0.14, 0.06, 1.02, 0, 1.27, islZ, p.stone);
+  for (const t of [-0.33, 0, 0.33]) {
+    bx(out, 0.02, 0.76, 0.03, islW * t, 0.8, islZ + 0.47, p.woodDark);
   }
-  // hood over the island
   const hoodY = v.tallHood ? 2.34 : 2.24;
-  bx(out, 0.86, 0.16, 0.62, 3.6, hoodY, -3.1, "#8d9298");
-  bx(out, 0.34, v.tallHood ? 0.66 : 0.46, 0.34, 3.6, hoodY + 0.4, -3.1, "#8d9298");
-  const hoodLamp = new THREE.PlaneGeometry(0.5, 0.3);
-  hoodLamp.rotateX(Math.PI / 2);
-  hoodLamp.translate(3.6, hoodY - 0.1, -3.1);
-  emis.push(hoodLamp);
-  // stools pulled up to the island
-  const stoolX = v.threeStools ? [-0.56, 0, 0.56] : [-0.42, 0.42];
-  for (const dx of stoolX) {
-    bx(out, 0.36, 0.06, 0.36, 3.6 + dx, 0.86, -2.28, p.accent);
-    bx(out, 0.07, 0.42, 0.07, 3.6 + dx, 0.62, -2.28, p.woodDark);
-    bx(out, 0.3, 0.05, 0.3, 3.6 + dx, 0.66, -2.28, p.woodDark);
+  bx(out, Math.min(0.86, islW), 0.16, 0.62, 0, hoodY, islZ, "#8d9298");
+  bx(out, 0.34, v.tallHood ? 0.66 : 0.46, 0.34, 0, hoodY + 0.4, islZ, "#8d9298");
+  const lamp = new THREE.PlaneGeometry(0.5, 0.3);
+  lamp.rotateX(Math.PI / 2);
+  lamp.translate(0, hoodY - 0.1, islZ);
+  emis.push(lamp);
+  const stools = v.threeStools ? [-0.5, 0, 0.5] : [-0.4, 0.4];
+  for (const t of stools) {
+    if (Math.abs(t * islW) > islW / 2 + 0.2) continue;
+    bx(out, 0.36, 0.06, 0.36, t * islW, 0.86, islZ + 0.85, p.accent);
+    bx(out, 0.07, 0.42, 0.07, t * islW, 0.62, islZ + 0.85, p.woodDark);
+    bx(out, 0.3, 0.05, 0.3, t * islW, 0.66, islZ + 0.85, p.woodDark);
   }
 }
 
-function hall(out: GeoBag, p: Palette, v: ReturnType<typeof variantFor>) {
-  bx(out, 2.0, 0.02, 3.0, 0, 0.45, 2.6, p.runner);
-  bx(out, 1.5, 0.08, 0.4, 0, 0.78, 4.4, p.wood);
-  bx(out, 0.1, 0.76, 0.1, -0.6, 0.42, 4.4, p.woodDark);
-  bx(out, 0.1, 0.76, 0.1, 0.6, 0.42, 4.4, p.woodDark);
-  bx(out, 0.06, 0.06, 1.6, 1.72, 1.9, 3.4, "#2f2c29");
-  if (v.benchInHall) {
-    bx(out, 1.3, 0.1, 0.4, -1.2, 0.5, 5.4, p.wood);
-    bx(out, 0.08, 0.4, 0.36, -1.75, 0.3, 5.4, p.woodDark);
-    bx(out, 0.08, 0.4, 0.36, -0.65, 0.3, 5.4, p.woodDark);
+function bathKit({ out, emis, p, v, hw, hd }: KitArgs) {
+  bx(out, hw * 2 - 0.2, 0.02, hd * 2 - 0.2, 0, 0.45, 0, p.tile);
+  // bath along the back wall
+  bx(out, Math.min(1.7, hw * 2 - 1.2), 0.5, 0.72, 0, 0.7, -hd + 0.4, p.stone);
+  bx(out, Math.min(1.5, hw * 2 - 1.4), 0.06, 0.5, 0, 0.96, -hd + 0.4, p.tile);
+  // basin on the side wall with a mirror over it
+  const sx = v.basinSide * (hw - 0.35);
+  bx(out, 0.5, 0.14, 0.9, sx, 0.9, 0.2, p.stone);
+  bx(out, 0.45, 0.8, 0.85, sx, 0.5, 0.2, p.wood);
+  bx(out, 0.04, 0.9, 0.8, sx + v.basinSide * 0.28, 1.75, 0.2, "#9fb0b8");
+  // wc
+  bx(out, 0.42, 0.4, 0.55, -v.basinSide * (hw - 0.45), 0.62, -hd + 1.5, "#e8e6e1");
+  bx(out, 0.42, 0.3, 0.2, -v.basinSide * (hw - 0.45), 0.95, -hd + 1.28, "#e8e6e1");
+  // towel rail
+  bx(out, 0.06, 0.06, 0.9, -hw + 0.2, 1.4, 1.0, "#8b9098");
+  const light = new THREE.PlaneGeometry(0.7, 0.35);
+  light.rotateX(Math.PI / 2);
+  light.translate(0, FLOOR_H - 0.16, 0);
+  emis.push(light);
+}
+
+function diningKit({ out, emis, p, v, hw, hd }: KitArgs) {
+  const tw = Math.min(1.7, hw * 2 - 1.6);
+  bx(out, tw, 0.07, 1.0, 0, 0.76, 0, p.wood);
+  for (const dx of [-tw / 2 + 0.2, tw / 2 - 0.2]) {
+    for (const dz of [-0.38, 0.38]) bx(out, 0.08, 0.74, 0.08, dx, 0.4, dz, p.woodDark);
   }
-  if (v.mirrorInHall) {
-    bx(out, 0.05, 1.1, 0.8, -1.72, 1.7, 4.4, "#2f2c29");
-    bx(out, 0.03, 0.96, 0.66, -1.69, 1.7, 4.4, "#9fb0b8");
+  const seats: Array<[number, number]> = [
+    [0, -0.8], [0, 0.8], [-tw / 2 - 0.25, 0], [tw / 2 + 0.25, 0],
+  ];
+  for (const [dx, dz] of seats) {
+    if (Math.abs(dx) > hw - 0.35 || Math.abs(dz) > hd - 0.35) continue;
+    bx(out, 0.44, 0.06, 0.44, dx, 0.45, dz, p.accent);
+    bx(out, 0.44, 0.44, 0.06, dx, 0.68, dz + Math.sign(dz) * 0.19, p.accent);
+    bx(out, 0.06, 0.44, 0.44, dx + Math.sign(dx) * 0.19, 0.68, dz, p.accent);
+  }
+  bx(out, Math.min(1.4, hw * 2 - 1.2), 0.8, 0.4, 0, 0.8, -hd + 0.3, p.wood);
+  bx(out, 0.3, 0.4, 0.3, 0, 0.98, 0, p.green);
+  const pendant = new THREE.PlaneGeometry(0.5, 0.5);
+  pendant.rotateX(Math.PI / 2);
+  pendant.translate(0, 2.1, 0);
+  emis.push(pendant);
+}
+
+function studyKit({ out, screens, p, v, hw, hd }: KitArgs) {
+  const dw = Math.min(1.8, hw * 2 - 1.2);
+  bx(out, dw, 0.06, 0.7, 0, 0.76, -hd + 0.45, p.wood);
+  bx(out, 0.1, 0.72, 0.6, -dw / 2 + 0.15, 0.38, -hd + 0.45, p.woodDark);
+  bx(out, 0.1, 0.72, 0.6, dw / 2 - 0.15, 0.38, -hd + 0.45, p.woodDark);
+  bx(out, 0.5, 0.07, 0.5, 0, 0.46, -hd + 1.25, p.accent);
+  bx(out, 0.5, 0.5, 0.07, 0, 0.7, -hd + 1.48, p.accent);
+  bx(out, 0.5, 0.36, 0.05, 0, 0.98, -hd + 0.28, "#1b1e22");
+  const monitor = new THREE.PlaneGeometry(0.44, 0.3);
+  monitor.translate(0, 0.98, -hd + 0.32);
+  screens.push(monitor);
+  bx(out, 0.4, 1.9, Math.min(1.6, hd * 2 - 1.4), hw - 0.24, 1.4, 0.4, p.wood);
+  for (let s = 0; s < 4; s++) {
+    bx(out, 0.36, 0.04, Math.min(1.5, hd * 2 - 1.5), hw - 0.24, 0.6 + s * 0.44, 0.4, p.woodDark);
+  }
+  if (v.plant) {
+    bx(out, 0.4, 0.4, 0.4, -hw + 0.5, 0.6, hd - 0.6, "#6d6155");
+    bx(out, 0.46, 0.5, 0.46, -hw + 0.5, 1.02, hd - 0.6, p.green);
   }
 }
 
-// the fourth quadrant: furnished differently on each floor
-function frontRoom(
-  out: GeoBag,
-  emis: GeoBag,
-  screens: GeoBag,
-  p: Palette,
-  v: ReturnType<typeof variantFor>
-) {
-  const cx = 4.0;
-  const cz = 3.4;
-  if (v.frontRoom === "dining") {
-    bx(out, 1.7, 0.07, 1.0, cx, 0.76, cz, p.wood);
-    for (const dx of [-0.7, 0.7]) {
-      for (const dz of [-0.38, 0.38]) {
-        bx(out, 0.08, 0.74, 0.08, cx + dx, 0.4, cz + dz, p.woodDark);
-      }
+const KITS: Record<RoomKind, (a: KitArgs) => void> = {
+  living: livingKit,
+  bedroom: bedroomKit,
+  kitchen: kitchenKit,
+  bath: bathKit,
+  dining: diningKit,
+  study: studyKit,
+};
+
+/* ------------------------------ assembly --------------------------------- */
+
+function hallFurniture(out: GeoBag, emis: GeoBag, plan: Plan, p: Palette, v: Variant) {
+  const h = plan.hall;
+  const hw = (h.x1 - h.x0) / 2;
+  const hd = (h.z1 - h.z0) / 2;
+  const cxh = (h.x0 + h.x1) / 2;
+  const czh = (h.z0 + h.z1) / 2;
+  const along = hw > hd ? "x" : "z";
+  const len = along === "x" ? hw * 2 : hd * 2;
+  const narrow = along === "x" ? hd : hw;
+
+  // a runner down the middle of the hall
+  if (along === "x") bx(out, len - 1.6, 0.02, Math.min(1.6, narrow * 1.4), cxh, 0.45, czh, p.runner);
+  else bx(out, Math.min(1.6, narrow * 1.4), 0.02, len - 1.6, cxh, 0.45, czh, p.runner);
+
+  // console and coat rail at the entry end
+  const entryZ = plan.entry === "front" ? h.z1 : plan.entry === "back" ? h.z0 : czh;
+  const entryX = plan.entry === "left" ? h.x0 : plan.entry === "right" ? h.x1 : cxh;
+  if (plan.entry === "front" || plan.entry === "back") {
+    bx(out, Math.min(1.5, hw * 2 - 0.6), 0.08, 0.4, cxh, 0.78, entryZ - Math.sign(entryZ) * 1.6, p.wood);
+    bx(out, 0.1, 0.76, 0.1, cxh - 0.5, 0.42, entryZ - Math.sign(entryZ) * 1.6, p.woodDark);
+    bx(out, 0.1, 0.76, 0.1, cxh + 0.5, 0.42, entryZ - Math.sign(entryZ) * 1.6, p.woodDark);
+    if (v.mirrorInHall) {
+      bx(out, 0.9, 1.0, 0.05, cxh, 1.75, entryZ - Math.sign(entryZ) * 2.4, "#2f2c29");
+      bx(out, 0.76, 0.86, 0.03, cxh, 1.75, entryZ - Math.sign(entryZ) * 2.36, "#9fb0b8");
     }
-    for (const [dx, dz] of [[0, -0.8], [0, 0.8], [-1.1, 0], [1.1, 0]]) {
-      bx(out, 0.44, 0.06, 0.44, cx + dx, 0.45, cz + dz, p.accent);
-      bx(out, 0.44, 0.44, 0.06, cx + dx, 0.68, cz + dz + Math.sign(dz) * 0.19, p.accent);
-      bx(out, 0.06, 0.44, 0.44, cx + dx + Math.sign(dx) * 0.19, 0.68, cz + dz, p.accent);
-    }
-    bx(out, 0.3, 0.4, 0.3, cx, 0.98, cz, p.green);
+  } else {
+    bx(out, 0.4, 0.08, Math.min(1.5, hd * 2 - 0.6), entryX - Math.sign(entryX) * 1.6, 0.78, czh, p.wood);
+    bx(out, 0.1, 0.76, 0.1, entryX - Math.sign(entryX) * 1.6, 0.42, czh - 0.5, p.woodDark);
+    bx(out, 0.1, 0.76, 0.1, entryX - Math.sign(entryX) * 1.6, 0.42, czh + 0.5, p.woodDark);
   }
-  if (v.frontRoom === "study") {
-    bx(out, 1.8, 0.06, 0.7, cx, 0.76, 5.5, p.wood);
-    bx(out, 0.1, 0.72, 0.6, cx - 0.8, 0.38, 5.5, p.woodDark);
-    bx(out, 0.1, 0.72, 0.6, cx + 0.8, 0.38, 5.5, p.woodDark);
-    bx(out, 0.5, 0.07, 0.5, cx, 0.46, 4.8, p.accent);
-    bx(out, 0.5, 0.5, 0.07, cx, 0.7, 4.58, p.accent);
-    bx(out, 0.5, 0.36, 0.05, cx, 0.98, 5.72, "#1b1e22");
-    const screen = new THREE.PlaneGeometry(0.44, 0.3);
-    screen.translate(cx, 0.98, 5.68);
-    screens.push(screen);
-    bx(out, 0.4, 1.9, 1.6, 6.0, 1.4, 3.2, p.wood);
-    for (let s = 0; s < 4; s++) bx(out, 0.36, 0.04, 1.5, 6.0, 0.6 + s * 0.44, 3.2, p.woodDark);
+  if (v.benchInHall && narrow > 1.6) {
+    if (along === "z") bx(out, 0.4, 0.1, 1.3, cxh + Math.sign(1) * (narrow - 0.5), 0.5, czh, p.wood);
+    else bx(out, 1.3, 0.1, 0.4, cxh, 0.5, czh + (narrow - 0.5), p.wood);
   }
-  if (v.frontRoom === "lounge") {
-    bx(out, 0.9, 0.4, 0.9, cx - 0.7, 0.62, cz + 0.6, p.accent);
-    bx(out, 0.9, 0.5, 0.2, cx - 0.7, 0.85, cz + 0.25, p.accent);
-    bx(out, 0.9, 0.4, 0.9, cx + 0.7, 0.62, cz + 0.6, p.accent);
-    bx(out, 0.9, 0.5, 0.2, cx + 0.7, 0.85, cz + 0.25, p.accent);
-    bx(out, 0.6, 0.06, 0.6, cx, 0.56, cz + 1.3, p.wood);
-    bx(out, 2.4, 0.02, 2.0, cx, 0.45, cz + 0.8, p.runner);
-    bx(out, 0.4, 0.4, 0.4, 6.0, 0.6, cz + 1.9, "#6d6155");
-    bx(out, 0.46, 0.5, 0.46, 6.0, 1.02, cz + 1.9, p.green);
+  // ceiling lights along the hall
+  const panels = along === "x" ? 3 : 3;
+  for (let i = 0; i < panels; i++) {
+    const t = panels === 1 ? 0.5 : i / (panels - 1);
+    const panel = new THREE.PlaneGeometry(0.9, 0.5);
+    panel.rotateX(Math.PI / 2);
+    if (along === "x") panel.translate(h.x0 + 1.2 + t * (hw * 2 - 2.4), FLOOR_H - 0.16, czh);
+    else panel.translate(cxh, FLOOR_H - 0.16, h.z0 + 1.2 + t * (hd * 2 - 2.4));
+    emis.push(panel);
   }
-  if (v.frontRoom === "library") {
-    bx(out, 0.4, 2.0, 3.2, 6.0, 1.4, cz, p.wood);
-    for (let s = 0; s < 5; s++) bx(out, 0.36, 0.04, 3.1, 6.0, 0.5 + s * 0.4, cz, p.woodDark);
-    for (let s = 0; s < 5; s++) {
-      for (let b = 0; b < 6; b++) {
-        bx(out, 0.3, 0.26, 0.16, 6.0, 0.66 + s * 0.4, cz - 1.4 + b * 0.5, s % 2 ? p.art[1] : p.art[2]);
-      }
-    }
-    bx(out, 0.9, 0.4, 0.9, cx - 0.3, 0.62, cz, p.accent);
-    bx(out, 0.9, 0.5, 0.2, cx - 0.75, 0.85, cz, p.accent);
-    bx(out, 1.2, 0.02, 1.2, cx - 0.3, 0.45, cz, p.runner);
-  }
-  // wall art, always two pieces so the quadrant never reads as a spare room
-  bx(out, 0.05, 0.95, 1.3, 6.08, 1.95, 2.0, p.art[0]);
-  bx(out, 0.04, 0.8, 1.15, 6.05, 1.95, 2.0, p.art[1]);
 }
 
-/* ------------------------------ assembly -------------------------------- */
-
-// A finished apartment: hall, living room, bedroom, kitchen and a fourth room
-// that changes use from floor to floor. Every level is fitted to the same
-// standard, and the palette and furniture change from one level to the next.
-export function buildApartment(index: number, lowPower: boolean): THREE.Group {
+// One finished apartment built from a plan: the hall's walls, each room's
+// walls and furniture, and a ceiling light in every room.
+export function buildApartment(plan: Plan, index: number, lowPower: boolean): THREE.Group {
   const group = new THREE.Group();
   const solid: GeoBag = [];
   const emis: GeoBag = [];
@@ -371,56 +452,70 @@ export function buildApartment(index: number, lowPower: boolean): THREE.Group {
   const p = paletteFor(index);
   const v = variantFor(index);
 
-  bx(solid, 12.6, 0.07, 12.6, 0, 0.4, 0, p.plate);
+  bx(solid, PLATE, 0.07, PLATE, 0, 0.4, 0, p.plate);
 
-  // hall walls, with a doorway into each rear room
-  for (const sx of [-1, 1]) {
-    bx(solid, 0.18, WALL_H, 4.0, sx * 1.8, WALL_Y, 4.2, p.wall);
-    bx(solid, 0.18, WALL_H, 2.2, sx * 1.8, WALL_Y, -2.0, p.wall);
-    bx(solid, 0.18, WALL_H, 1.0, sx * 1.8, WALL_Y, -5.6, p.wall);
-  }
-  // back wall with the exit doorway at its centre
-  for (const sx of [-1, 1]) {
-    bx(solid, 4.2, WALL_H, 0.18, sx * 3.4, WALL_Y, -6.2, p.wall);
-  }
-  // partition between the living room and the bedroom
-  bx(solid, 2.5, WALL_H, 0.18, -4.85, WALL_Y, -3.6, p.wallWarm);
-  // partition between the kitchen and the front room
-  bx(solid, 2.5, WALL_H, 0.18, 4.85, WALL_Y, 0.6, p.wallWarm);
+  hallWalls(solid, plan, p.wall);
+  for (const room of plan.rooms) roomWalls(solid, room, p.wallWarm);
 
-  // skirting so no wall reads as a bare panel
-  bx(solid, 2.5, 0.14, 0.07, -4.85, 0.47, -3.48, "#efe9dd");
-  bx(solid, 2.5, 0.14, 0.07, 4.85, 0.47, 0.72, "#efe9dd");
-  for (const sx of [-1, 1]) {
-    bx(solid, 0.07, 0.14, 3.9, sx * 1.88, 0.47, 4.2, "#efe9dd");
-    bx(solid, 0.07, 0.14, 2.1, sx * 1.88, 0.47, -2.0, "#efe9dd");
-    bx(solid, 0.07, 0.14, 0.9, sx * 1.88, 0.47, -5.6, "#efe9dd");
-  }
-  // hall artwork and a picture in the rear corridor
-  bx(solid, 1.35, 0.95, 0.05, -4.6, 1.95, -3.49, p.art[0]);
-  bx(solid, 1.2, 0.8, 0.04, -4.6, 1.95, -3.46, p.art[1]);
-  bx(solid, 1.15, 0.75, 0.05, -3.6, 1.95, -6.09, p.art[0]);
-  bx(solid, 1.0, 0.6, 0.04, -3.6, 1.95, -6.06, p.art[2]);
+  for (const room of plan.rooms) {
+    const r = room.rect;
+    const hw = (r.x1 - r.x0) / 2;
+    const hd = (r.z1 - r.z0) / 2;
+    const kit = KITS[room.kind];
 
-  living(solid, emis, screens, p, v);
-  bedroom(solid, p, v);
-  kitchen(solid, emis, p, v);
-  hall(solid, p, v);
-  frontRoom(solid, emis, screens, p, v);
+    // furniture backs onto a real wall: a side that is not the plate edge and
+    // not the doorway, preferring the longest one
+    const lineOf = (s: Side) =>
+      s === "front" ? r.z1 : s === "back" ? r.z0 : s === "left" ? r.x0 : r.x1;
+    const spanOf = (s: Side) => (s === "front" || s === "back" ? r.x1 - r.x0 : r.z1 - r.z0);
+    const candidates = (["front", "back", "left", "right"] as Side[])
+      .filter((s) => !onPlateEdge(lineOf(s)) && s !== room.door)
+      .sort((a, b) => spanOf(b) - spanOf(a));
+    const face: Side = candidates[0] ?? room.face;
+    const kitSolid: GeoBag = [];
+    const kitEmis: GeoBag = [];
+    const kitScreens: GeoBag = [];
+    kit({ out: kitSolid, emis: kitEmis, screens: kitScreens, p, v, hw, hd });
 
-  // ceiling lights, one per room plus the hall
-  const panels: Array<[number, number]> = [
-    [0, 3.2],
-    [-3.2, -2.0],
-    [-3.6, -4.9],
-    [4.0, -3.4],
-    [4.0, 3.4],
-  ];
-  for (const [x, z] of panels) {
-    const panel = new THREE.PlaneGeometry(1.1, 0.55);
+    const m = new THREE.Matrix4()
+      .makeTranslation((r.x0 + r.x1) / 2, 0, (r.z0 + r.z1) / 2)
+      .multiply(new THREE.Matrix4().makeRotationY(rotationFor(face)));
+
+    for (const g of kitSolid) g.applyMatrix4(m);
+    for (const g of kitEmis) g.applyMatrix4(m);
+    for (const g of kitScreens) g.applyMatrix4(m);
+    solid.push(...kitSolid);
+    emis.push(...kitEmis);
+    screens.push(...kitScreens);
+
+    // ceiling light in the room
+    const panel = new THREE.PlaneGeometry(Math.min(1.1, hw * 1.2), Math.min(0.55, hd * 1.2));
     panel.rotateX(Math.PI / 2);
-    panel.translate(x, FLOOR_H - 0.16, z);
+    panel.translate((r.x0 + r.x1) / 2, FLOOR_H - 0.16, (r.z0 + r.z1) / 2);
     emis.push(panel);
+  }
+
+  hallFurniture(solid, emis, plan, p, v);
+
+  // skirting along every interior wall, so no wall reads as a bare panel
+  const skirt = (x0: number, z0: number, x1: number, z1: number) => {
+    if (Math.abs(z1 - z0) < 0.001 && !onPlateEdge(z0)) {
+      bx(solid, Math.abs(x1 - x0), 0.14, 0.06, (x0 + x1) / 2, 0.47, z0, "#efe9dd");
+    } else if (Math.abs(x1 - x0) < 0.001 && !onPlateEdge(x0)) {
+      bx(solid, 0.06, 0.14, Math.abs(z1 - z0), x0, 0.47, (z0 + z1) / 2, "#efe9dd");
+    }
+  };
+  const h = plan.hall;
+  skirt(h.x0, h.z0, h.x1, h.z0);
+  skirt(h.x0, h.z1, h.x1, h.z1);
+  skirt(h.x0, h.z0, h.x0, h.z1);
+  skirt(h.x1, h.z0, h.x1, h.z1);
+  for (const room of plan.rooms) {
+    const r = room.rect;
+    skirt(r.x0, r.z0, r.x1, r.z0);
+    skirt(r.x0, r.z1, r.x1, r.z1);
+    skirt(r.x0, r.z0, r.x0, r.z1);
+    skirt(r.x1, r.z0, r.x1, r.z1);
   }
 
   const body = new THREE.Mesh(

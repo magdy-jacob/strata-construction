@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { buildFromProgress, walkStore, PORTAL_FLOOR } from "./store";
 import { buildApartment } from "./apartment";
+import { planFor, type Plan } from "./plans";
 
 export const FLOORS = 20;
 export const FLOOR_H = 3.2;
@@ -793,7 +794,7 @@ function makeBuilding(lowPower: boolean) {
 
     // every level is fitted to the same standard; the palette and the
     // furniture change from one level to the next
-    floor.add(buildApartment(i, lowPower));
+    floor.add(buildApartment(planFor(i), i, lowPower));
 
     floors.push(floor);
     group.add(floor);
@@ -854,10 +855,12 @@ function makeBuilding(lowPower: boolean) {
   group.add(lights);
 
   let walkFloor = -1;
+  let keys = keysFor(planFor(PORTAL_FLOOR), PORTAL_FLOOR);
   const setWalkFloor = (index: number) => {
     const clamped = Math.max(0, Math.min(FLOORS - 1, Math.round(index)));
     if (clamped === walkFloor) return;
     walkFloor = clamped;
+    keys = keysFor(planFor(clamped), clamped);
     frontFacades.forEach((g, i) => {
       g.visible = i !== clamped;
     });
@@ -868,7 +871,15 @@ function makeBuilding(lowPower: boolean) {
   };
   setWalkFloor(walkStore.floor);
 
-  return { group, setBuild, setWalkFloor, glass, ember };
+  return {
+    group,
+    setBuild,
+    setWalkFloor,
+    cameraAt: (p: number, outPos: THREE.Vector3, outLook: THREE.Vector3) =>
+      sample(keys, p, outPos, outLook),
+    glass,
+    ember,
+  };
 }
 
 /* --------------------------------- crane --------------------------------- */
@@ -1480,82 +1491,114 @@ function makeParticles(count: number) {
 
 /* -------------------------------- camera --------------------------------- */
 
-type Key = {
-  walk?: boolean; p: number; pos: [number, number, number]; look: [number, number, number] };
+type Key = { p: number; pos: [number, number, number]; look: [number, number, number] };
 
-const KEYS: Key[] = [
+const EYE = 1.8;
+const WALK_FROM = 0.66;
+const WALK_TO = 0.962;
+const EXIT_TO = 0.976;
+
+// the tower seen from outside, before the walk starts
+const EXTERIOR: Key[] = [
   { p: 0.0, pos: [78, 44, 96], look: [0, 32, 0] },
   { p: 0.12, pos: [74, 40, 88], look: [0, 31, 0] },
   { p: 0.22, pos: [80, 32, 82], look: [0, 27, 0] },
   { p: 0.34, pos: [104, 36, 78], look: [0, 29, 0] },
-  { p: 0.46, pos: [86, 48, 66], look: [0, 34, 0] },
-  { p: 0.55, pos: [-96, 54, 82], look: [0, 34, 0] },
-  { p: 0.60, pos: [-58, 40, 58], look: [0, 30, 0] },
-  // approach: the camera climbs to whichever level was chosen
-  { p: 0.645, pos: [-34, 31, 46], look: [0, 28.0, 6], walk: true },
-  { p: 0.672, pos: [15, 28.8, 30], look: [0, 27.6, 4], walk: true },
-  { p: 0.69, pos: [4.6, 27.9, 16], look: [0, 27.4, 2], walk: true },
-  { p: 0.703, pos: [1.2, 27.35, 11], look: [0, 27.2, 2], walk: true },
-  // in through the opening, then a beat in the hall
-  { p: 0.714, pos: [1.0, 27.32, 9.2], look: [-0.4, 27.15, 2.0], walk: true },
-  { p: 0.724, pos: [0.4, 27.3, 6.2], look: [-1.2, 27.1, 1.0], walk: true },
-  { p: 0.734, pos: [0, 27.3, 3.2], look: [0, 27.2, -2], walk: true },
-  { p: 0.746, pos: [0, 27.3, 3.2], look: [-2.0, 27.0, -1.4], walk: true },
-  // living room, held
-  { p: 0.758, pos: [-1.2, 27.45, 1.2], look: [-4.6, 26.9, -1.4], walk: true },
-  { p: 0.772, pos: [-2.6, 27.45, 4.0], look: [-4.8, 26.9, -2.6], walk: true },
-  { p: 0.786, pos: [-2.6, 27.45, 4.0], look: [-4.8, 26.9, -2.6], walk: true },
-  { p: 0.8, pos: [-2.9, 27.42, 1.2], look: [-5.9, 26.9, -2.0], walk: true },
-  { p: 0.812, pos: [-2.9, 27.42, 1.2], look: [-3.2, 27.1, -2.4], walk: true },
-  // bedroom, held
-  { p: 0.826, pos: [-2.3, 27.45, -3.9], look: [-4.6, 26.85, -5.3], walk: true },
-  { p: 0.84, pos: [-2.3, 27.45, -3.9], look: [-3.6, 27.0, -5.9], walk: true },
-  { p: 0.852, pos: [-2.6, 27.42, -2.2], look: [-5.6, 26.9, -4.4], walk: true },
-  { p: 0.862, pos: [-2.6, 27.42, -2.2], look: [-5.6, 26.9, -4.4], walk: true },
-  // kitchen: slow pass, four stops
-  { p: 0.874, pos: [-0.6, 27.4, -3.6], look: [4.4, 26.9, -3.9], walk: true },
-  { p: 0.886, pos: [1.2, 27.45, -3.2], look: [4.2, 26.9, -3.3], walk: true },
-  { p: 0.898, pos: [1.2, 27.45, -3.2], look: [4.2, 26.9, -3.3], walk: true },
-  { p: 0.91, pos: [2.2, 27.5, 0.3], look: [4.2, 26.85, -4.4], walk: true },
-  { p: 0.922, pos: [2.2, 27.5, 0.3], look: [4.2, 26.85, -4.4], walk: true },
-  { p: 0.934, pos: [2.4, 27.5, -1.2], look: [3.8, 26.8, -5.4], walk: true },
-  { p: 0.944, pos: [2.4, 27.5, -1.2], look: [3.8, 26.8, -5.4], walk: true },
-  // out through the back
-  { p: 0.952, pos: [1.2, 27.45, 0.0], look: [0.2, 27.4, -6], walk: true },
-  { p: 0.96, pos: [0.3, 27.45, -4.4], look: [0.1, 27.5, -26], walk: true },
-  { p: 0.97, pos: [0.2, 27.4, -7.6], look: [0.0, 27.2, -30], walk: true },
-  { p: 0.985, pos: [-34, 42, -48], look: [0, 26, 0] },
-  { p: 1.0, pos: [-62, 66, -78], look: [0, 22, 0] },
+  { p: 0.44, pos: [86, 48, 66], look: [0, 34, 0] },
+  { p: 0.52, pos: [-96, 54, 82], look: [0, 34, 0] },
+  { p: 0.56, pos: [-58, 40, 58], look: [0, 30, 0] },
 ];
+
+const OUTWARD: Record<string, [number, number]> = {
+  front: [0, 1],
+  back: [0, -1],
+  left: [-1, 0],
+  right: [1, 0],
+};
+
+// The camera path for one level, built from the plan's stops: climb to the
+// level, in through the entry, a beat at every doorway and inside every room,
+// then out through the exit.
+function keysFor(plan: Plan, floor: number): Key[] {
+  const elev = floor * FLOOR_H;
+  const y = elev + EYE;
+  const keys: Key[] = [...EXTERIOR];
+  const stops = plan.stops;
+  const entry = stops[0];
+  const exitStop = stops[stops.length - 1];
+
+  const A0 = EXTERIOR[EXTERIOR.length - 1].p;
+  const span = WALK_FROM - A0;
+  const approach: Array<[number, [number, number, number], [number, number, number]]> = [
+    [0.34, [-30, elev + 15, 42], [0, y - 0.8, 2]],
+    [0.66, [-6, elev + 7.5, 24], [entry.pos[0], y - 0.4, entry.pos[1]]],
+    [0.86, [entry.pos[0] * 0.8, y + 0.35, 11], [entry.pos[0], y - 0.15, entry.pos[1]]],
+  ];
+  for (const [t, pos, look] of approach) {
+    keys.push({ p: A0 + span * t, pos, look });
+  }
+
+  const move = 0.85;
+  const hold = 1.15;
+  const units = hold + (stops.length - 1) * (move + hold);
+  const unit = (WALK_TO - WALK_FROM) / units;
+  let cursor = WALK_FROM;
+
+  const at = (stop: { pos: [number, number] }): [number, number, number] => [
+    stop.pos[0],
+    y,
+    stop.pos[1],
+  ];
+  const lookAt = (stop: { look: [number, number] }): [number, number, number] => [
+    stop.look[0],
+    y - 0.12,
+    stop.look[1],
+  ];
+
+  keys.push({ p: cursor, pos: at(entry), look: lookAt(entry) });
+  cursor += hold * unit;
+  keys.push({ p: cursor, pos: at(entry), look: lookAt(entry) });
+
+  for (let i = 1; i < stops.length; i++) {
+    const stop = stops[i];
+    cursor += move * unit;
+    keys.push({ p: cursor, pos: at(stop), look: lookAt(stop) });
+    cursor += hold * unit;
+    keys.push({ p: cursor, pos: at(stop), look: lookAt(stop) });
+  }
+
+  const dir = OUTWARD[plan.exit] ?? [0, -1];
+  const out: [number, number] = [exitStop.pos[0] + dir[0] * 4.5, exitStop.pos[1] + dir[1] * 4.5];
+  keys.push({
+    p: EXIT_TO,
+    pos: [out[0], y + 0.1, out[1]],
+    look: [out[0] + dir[0] * 24, y - 0.4, out[1] + dir[1] * 24],
+  });
+  keys.push({ p: 0.988, pos: [-34, 42, -48], look: [0, 26, 0] });
+  keys.push({ p: 1.0, pos: [-62, 66, -78], look: [0, 22, 0] });
+
+  return keys;
+}
 
 const vPos = new THREE.Vector3();
 const vLook = new THREE.Vector3();
 
-export function cameraAt(
-  p: number,
-  floor: number,
-  outPos: THREE.Vector3,
-  outLook: THREE.Vector3
-) {
+function sample(keys: Key[], p: number, outPos: THREE.Vector3, outLook: THREE.Vector3) {
   const t = clamp01(p);
-  // the walk is authored on level nine; every level shifts it by its own height
-  const dy = (Math.max(0, Math.min(FLOORS - 1, floor)) - PORTAL_FLOOR) * FLOOR_H;
   let i = 0;
-  while (i < KEYS.length - 2 && t >= KEYS[i + 1].p) i++;
-  const a = KEYS[i];
-  const b = KEYS[i + 1];
+  while (i < keys.length - 2 && t >= keys[i + 1].p) i++;
+  const a = keys[i];
+  const b = keys[i + 1];
   const raw = clamp01((t - a.p) / Math.max(0.0001, b.p - a.p));
   const e = smooth(0, 1, raw);
-  const shift = a.walk || b.walk ? dy : 0;
-  const shiftB = b.walk ? dy : shift;
   vPos.set(
     a.pos[0] + (b.pos[0] - a.pos[0]) * e,
-    a.pos[1] + shift + (b.pos[1] + shiftB - (a.pos[1] + shift)) * e,
+    a.pos[1] + (b.pos[1] - a.pos[1]) * e,
     a.pos[2] + (b.pos[2] - a.pos[2]) * e
   );
   vLook.set(
     a.look[0] + (b.look[0] - a.look[0]) * e,
-    a.look[1] + shift + (b.look[1] + shiftB - (a.look[1] + shift)) * e,
+    a.look[1] + (b.look[1] - a.look[1]) * e,
     a.look[2] + (b.look[2] - a.look[2]) * e
   );
   outPos.copy(vPos);
@@ -1567,6 +1610,7 @@ export function cameraAt(
 export type World = {
   update: (p: number, time: number) => void;
   setWalkFloor: (index: number) => void;
+  cameraAt: (p: number, outPos: THREE.Vector3, outLook: THREE.Vector3) => void;
   dispose: () => void;
 };
 
@@ -1649,5 +1693,10 @@ export function createWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, l
     pmrem.dispose();
   };
 
-  return { update, dispose, setWalkFloor: building.setWalkFloor };
+  return {
+    update,
+    dispose,
+    setWalkFloor: building.setWalkFloor,
+    cameraAt: building.cameraAt,
+  };
 }

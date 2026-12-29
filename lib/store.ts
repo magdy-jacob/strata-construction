@@ -19,10 +19,10 @@ export const FLOOR_H = 3.2;
 export const PORTAL_FLOOR = 8;
 
 // scroll positions the walk and the level chooser live between
-export const CHOOSE_FROM = 0.6;
-export const ENTER_AT = 0.706;
-export const LEAVE_AT = 0.972;
-export const RESET_BELOW = 0.56;
+export const CHOOSE_FROM = 0.55;
+export const ENTER_AT = 0.655;
+export const LEAVE_AT = 0.975;
+export const RESET_BELOW = 0.52;
 
 export type WalkPhase = "outside" | "choose" | "inside";
 

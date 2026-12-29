@@ -80,20 +80,22 @@ const outside = (r: Rect, side: Side, dist: number): Point => {
   }
 };
 
-// the doorway between a room and the hall, walked towards from the hall side
-const doorPoint = (room: Room, hall: Rect, inset: number): Point => {
+// the middle of a room's door side, pushed into the room by `inset`
+export const doorPoint = (room: Room, inset: number): Point => {
   const r = room.rect;
   switch (room.door) {
     case "front":
-      return [Math.max(r.x0 + 0.9, Math.min(r.x1 - 0.9, cx(hall))), r.z1 - inset];
+      return [cx(r), r.z1 - inset];
     case "back":
-      return [Math.max(r.x0 + 0.9, Math.min(r.x1 - 0.9, cx(hall))), r.z0 + inset];
+      return [cx(r), r.z0 + inset];
     case "left":
-      return [r.x0 + inset, Math.max(r.z0 + 0.9, Math.min(r.z1 - 0.9, cz(hall)))];
+      return [r.x0 + inset, cz(r)];
     case "right":
-      return [r.x1 - inset, Math.max(r.z0 + 0.9, Math.min(r.z1 - 0.9, cz(hall)))];
+      return [r.x1 - inset, cz(r)];
   }
 };
+
+export const doorGap = 1.15;
 
 /* ------------------------------- styles ---------------------------------- */
 
@@ -158,6 +160,8 @@ function corridor(id: number, side: Side, cuts: number[], kinds: RoomKind[]): Pl
     rooms.push({ kind: kinds[i], rect: { x0: rx0, z0, x1: rx1, z1 }, door, face });
     z0 = z1;
   });
+  // the last room runs to the front edge of the plate
+  rooms.push({ kind: kinds[cuts.length], rect: { x0: rx0, z0, x1: rx1, z1: EDGE }, door, face });
   return { id, style: "corridor", hall, rooms, entry: "front", exit: "back", stops: [] };
 }
 
@@ -201,7 +205,7 @@ function stopsFor(plan: Plan): Stop[] {
   });
 
   for (const room of ordered) {
-    const dp = doorPoint(room, hall, 0.55);
+    const dp = doorPoint(room, 0.55);
     const c = centre(room.rect);
     // from the hall, look into the room
     stops.push({ pos: dp, look: c, of: `${room.kind}:door` });
@@ -209,7 +213,7 @@ function stopsFor(plan: Plan): Stop[] {
     const inRoom = inside(room.rect, room.door, 0.9);
     stops.push({ pos: inRoom, look: c, of: `${room.kind}:inside` });
     // back out to the hall
-    stops.push({ pos: doorPoint(room, hall, 0.7), look: c, of: `${room.kind}:out` });
+    stops.push({ pos: doorPoint(room, 0.7), look: c, of: `${room.kind}:out` });
   }
 
   stops.push({ pos: hallExit, look: outside(hall, plan.exit, 30), of: "exit" });
