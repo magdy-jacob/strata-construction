@@ -181,10 +181,10 @@ function makeGround() {
   group.add(apron);
 
   // garden: shaped beds, a paved path, hedges and four tree species
-  const grass = mat({ color: "#33502f", roughness: 1 });
-  const grassDark = mat({ color: "#27411f", roughness: 1 });
+  const grass = mat({ color: "#43633a", roughness: 1 });
+  const grassDark = mat({ color: "#37522e", roughness: 1 });
   const paving = mat({ color: "#8d8779", roughness: 0.92 });
-  const hedgeMat = mat({ color: "#2b4426", roughness: 1 });
+  const hedgeMat = mat({ color: "#3a5730", roughness: 1 });
   const trunkMat = mat({ color: "#4a3527", roughness: 0.95 });
 
   const roundedBed = (w: number, d: number, r: number) => {
@@ -363,9 +363,34 @@ function makeGround() {
       arm.castShadow = false;
       const head = box(0.7, 0.16, 0.34, lampGlow, -side * 1.35, 7.2, 0, g);
       head.castShadow = false;
+      const pool = new THREE.Mesh(
+        new THREE.CircleGeometry(4.6, 22),
+        new THREE.MeshBasicMaterial({
+          color: "#ffb877",
+          transparent: true,
+          opacity: 0.17,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        })
+      );
+      pool.rotation.x = -Math.PI / 2;
+      pool.position.set(-side * 1.35, 0.04, 0);
+      g.add(pool);
       g.position.set(x, 0, ROAD_Z + side * (ROAD_W / 2 + 2.4));
       group.add(g);
     }
+  }
+
+  // warm uplights around the tower base, so the planting is not black at dusk
+  for (const [lx, lz] of [
+    [-9, 11],
+    [9, 11],
+    [-11, -9],
+    [11, -9],
+  ] as [number, number][]) {
+    const up = new THREE.PointLight("#ffc98a", 1.6, 16, 2);
+    up.position.set(lx, 1.2, lz);
+    group.add(up);
   }
 
   return group;
@@ -646,6 +671,20 @@ function makeCars() {
     blob.rotation.x = -Math.PI / 2;
     blob.position.y = 0.045;
     g.add(blob);
+
+    const beam = new THREE.Mesh(
+      new THREE.PlaneGeometry(10, width * 1.7),
+      new THREE.MeshBasicMaterial({
+        color: "#ffd9a8",
+        transparent: true,
+        opacity: 0.12,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      })
+    );
+    beam.rotation.x = -Math.PI / 2;
+    beam.position.set(len / 2 + 4.8, 0.05, 0);
+    g.add(beam);
 
     const lane = i % 2 === 0 ? ROAD_Z - 4.2 : ROAD_Z + 4.2;
     const dir = i % 2 === 0 ? 1 : -1;
