@@ -1317,46 +1317,139 @@ function makeHorizon() {
     group.add(m);
   }
 
-  // distant skyline: two rings of blocks, the far one taller and hazier
-  const windowTex = windowTexture();
-  const rings = [
-    { count: 70, rMin: 236, rMax: 276, hMin: 18, hMax: 60, color: "#2b2d34", intensity: 1.5 },
-    { count: 52, rMin: 292, rMax: 350, hMin: 34, hMax: 104, color: "#25262c", intensity: 1.1 },
+  // distant city: real massing, floor rhythms and window grids, not flat slabs
+  const styles = [
+    { base: "#6b665e", glass: "#1b232b", lit: "#ffd9a6", bay: 3.0, floor: 3.4, chance: 0.3 },
+    { base: "#57534a", glass: "#161d24", lit: "#ffcf95", bay: 2.5, floor: 3.1, chance: 0.22 },
+    { base: "#7c746a", glass: "#1e2a33", lit: "#ffe0b6", bay: 3.5, floor: 3.6, chance: 0.36 },
+    { base: "#4a4640", glass: "#141a20", lit: "#ffc98a", bay: 2.2, floor: 3.0, chance: 0.18 },
   ];
-  for (const ring of rings) {
-    const geos: THREE.BufferGeometry[] = [];
-    for (let i = 0; i < ring.count; i++) {
-      const a = (i / ring.count) * Math.PI * 2 + rnd() * 0.06;
-      const r = ring.rMin + rnd() * (ring.rMax - ring.rMin);
-      const w = 14 + rnd() * 22;
-      const d = 14 + rnd() * 22;
-      const h = ring.hMin + rnd() * (ring.hMax - ring.hMin);
-      const g = new THREE.BoxGeometry(w, h, d);
-      // scale the uv so windows keep a constant size whatever the block
-      const uv = g.getAttribute("uv") as THREE.BufferAttribute;
-      for (let k = 0; k < uv.count; k++) {
-        uv.setXY(k, uv.getX(k) * Math.max(1, Math.round(w / 5)), uv.getY(k) * Math.max(1, Math.round(h / 4)));
-      }
-      g.translate(Math.cos(a) * r, h / 2 - 1, Math.sin(a) * r);
-      geos.push(g);
+
+  const facadeMaps = (base: string, glass: string, lit: string, chance: number) => {
+    const size = 64;
+    const mk = () => {
+      const c = document.createElement("canvas");
+      c.width = size;
+      c.height = size;
+      return c;
+    };
+    const colorC = mk();
+    const emisC = mk();
+    const ctx = colorC.getContext("2d")!;
+    const ex = emisC.getContext("2d")!;
+    ctx.fillStyle = base;
+    ctx.fillRect(0, 0, size, size);
+    ex.fillStyle = "#000";
+    ex.fillRect(0, 0, size, size);
+    // one bay x one floor: a recessed window with a sill and a slab shadow
+    ctx.fillStyle = "rgba(0,0,0,0.28)";
+    ctx.fillRect(0, size - 6, size, 6);
+    ctx.fillStyle = glass;
+    ctx.fillRect(12, 10, 40, 38);
+    ctx.fillStyle = "rgba(255,255,255,0.06)";
+    ctx.fillRect(12, 10, 40, 4);
+    if (Math.random() < chance) {
+      ctx.fillStyle = lit;
+      ctx.fillRect(13, 11, 38, 36);
+      ex.fillStyle = lit;
+      ex.fillRect(13, 11, 38, 36);
     }
-    const tex = windowTex.clone();
-    tex.needsUpdate = true;
+    const map = new THREE.CanvasTexture(colorC);
+    const emissiveMap = new THREE.CanvasTexture(emisC);
+    for (const t of [map, emissiveMap]) {
+      t.wrapS = THREE.RepeatWrapping;
+      t.wrapT = THREE.RepeatWrapping;
+      t.colorSpace = THREE.SRGBColorSpace;
+      t.needsUpdate = true;
+    }
+    return { map, emissiveMap };
+  };
+
+  const styleGeo: THREE.BufferGeometry[][] = styles.map(() => []);
+  const trims: THREE.BufferGeometry[] = [];
+  const trimMat = mat({ color: "#6f6a62", roughness: 0.92 });
+  const darkTrim = mat({ color: "#2e2c2a", roughness: 0.95 });
+
+  const rings = [
+    { count: 74, rMin: 236, rMax: 278, hMin: 16, hMax: 58 },
+    { count: 58, rMin: 296, rMax: 356, hMin: 34, hMax: 108 },
+  ];
+
+  for (const ring of rings) {
+    for (let i = 0; i < ring.count; i++) {
+      const si = Math.floor(rnd() * styles.length);
+      const style = styles[si];
+      const a = (i / ring.count) * Math.PI * 2 + rnd() * 0.05;
+      const r = ring.rMin + rnd() * (ring.rMax - ring.rMin);
+      const x = Math.cos(a) * r;
+      const z = Math.sin(a) * r;
+      const w = 12 + rnd() * 24;
+      const d = 12 + rnd() * 24;
+      let h = ring.hMin + rnd() * (ring.hMax - ring.hMin);
+      // every so often a tower, and a setback on the taller ones
+      if (rnd() > 0.82) h *= 1.35;
+      const bay = style.bay * (0.85 + rnd() * 0.4);
+      const floor = style.floor * (0.9 + rnd() * 0.25);
+
+      const mass = new THREE.BoxGeometry(w, h, d);
+      const uv = mass.getAttribute("uv") as THREE.BufferAttribute;
+      const ux = Math.max(2, Math.round(w / bay));
+      const uy = Math.max(2, Math.round(h / floor));
+      for (let k = 0; k < uv.count; k++) {
+        uv.setXY(k, uv.getX(k) * ux, uv.getY(k) * uy);
+      }
+      mass.translate(x, h / 2 - 1, z);
+      styleGeo[si].push(mass);
+
+      if (h > 46 && rnd() > 0.45) {
+        const upperH = h * (0.16 + rnd() * 0.14);
+        const upper = new THREE.BoxGeometry(w * 0.62, upperH, d * 0.62);
+        const uv2 = upper.getAttribute("uv") as THREE.BufferAttribute;
+        for (let k = 0; k < uv2.count; k++) {
+          uv2.setXY(k, uv2.getX(k) * ux * 0.62, uv2.getY(k) * Math.round(upperH / floor));
+        }
+        upper.translate(x, h - 1 + upperH / 2, z);
+        styleGeo[si].push(upper);
+      }
+
+      // parapet ring so the roof reads as a roof
+      const cap = new THREE.BoxGeometry(w + 0.6, 1.0, d + 0.6);
+      cap.translate(x, h - 0.6, z);
+      trims.push(cap);
+
+      if (rnd() > 0.55) {
+        const plant = new THREE.BoxGeometry(w * 0.3, 2.6, d * 0.3);
+        plant.translate(x + w * 0.12, h + 1.0, z - d * 0.1);
+        trims.push(plant);
+      }
+    }
+  }
+
+  styles.forEach((style, si) => {
+    if (!styleGeo[si].length) return;
+    const maps = facadeMaps(style.base, style.glass, style.lit, style.chance);
     const m = new THREE.Mesh(
-      mergeGeometries(geos),
+      mergeGeometries(styleGeo[si]),
       new THREE.MeshStandardMaterial({
-        color: ring.color,
+        map: maps.map,
+        emissive: new THREE.Color("#ffffff"),
+        emissiveMap: maps.emissiveMap,
+        emissiveIntensity: 0.85,
         roughness: 0.92,
-        metalness: 0.1,
-        emissive: new THREE.Color("#ffd9b0"),
-        emissiveMap: tex,
-        emissiveIntensity: ring.intensity,
+        metalness: 0.08,
+        envMapIntensity: 0.4,
       })
     );
     m.castShadow = false;
     m.receiveShadow = false;
     group.add(m);
-  }
+  });
+
+  const trimMesh = new THREE.Mesh(mergeGeometries(trims), trimMat);
+  trimMesh.castShadow = false;
+  const plantMesh = new THREE.Mesh(mergeGeometries(trims.map((g) => g.clone())), darkTrim);
+  plantMesh.visible = false;
+  group.add(trimMesh);
 
   return group;
 }
@@ -1414,8 +1507,11 @@ function makeCityBuilding(
   mass.castShadow = false;
   mass.receiveShadow = false;
 
-  const floorH = 3.3;
+  const floorH = 3.05 + rnd() * 0.7;
   const floors = Math.max(2, Math.round(h / floorH));
+  const bayPitch = 2.2 + rnd() * 1.1;
+  const windowRatio = 0.5 + rnd() * 0.22;
+  const balconyStyle = rnd();
 
   const bands: THREE.BufferGeometry[] = [];
   for (let f = 1; f < floors; f++) {
@@ -1437,9 +1533,9 @@ function makeCityBuilding(
   ];
 
   for (const face of faces) {
-    const bays = Math.max(2, Math.round(face.span / 2.7));
+    const bays = Math.max(2, Math.round(face.span / bayPitch));
     const pitch = face.span / bays;
-    const winW = pitch * 0.62;
+    const winW = pitch * windowRatio;
     for (let f = 1; f < floors; f++) {
       const y = f * floorH + floorH * 0.52;
       for (let b = 0; b < bays; b++) {
@@ -1477,6 +1573,30 @@ function makeCityBuilding(
   shopMesh.castShadow = false;
   group.add(shopMesh);
 
+  if (balconyStyle > 0.55) {
+    const slabs: THREE.BufferGeometry[] = [];
+    for (let f = 2; f < floors; f += 2) {
+      const g = new THREE.BoxGeometry(w * 0.42, 0.14, 0.9);
+      g.translate(-w * 0.2, f * floorH + 0.12, d / 2 + 0.4);
+      slabs.push(g);
+    }
+    const balc = new THREE.Mesh(mergeGeometries(slabs), parapetMat);
+    balc.castShadow = false;
+    group.add(balc);
+  }
+  if (balconyStyle < 0.3) {
+    const fins: THREE.BufferGeometry[] = [];
+    const count = Math.max(3, Math.round(w / 3));
+    for (let i = 0; i < count; i++) {
+      const g = new THREE.BoxGeometry(0.22, h * 0.96, 0.5);
+      g.translate(-w / 2 + (w / count) * (i + 0.5), h / 2, d / 2 + 0.2);
+      fins.push(g);
+    }
+    const finMesh = new THREE.Mesh(mergeGeometries(fins), bandMat);
+    finMesh.castShadow = false;
+    group.add(finMesh);
+  }
+
   const cap = box(w + 0.5, 0.5, d + 0.5, parapetMat, 0, h + 0.1, 0, group);
   cap.castShadow = false;
   const plant = box(w * 0.3, 2.4, d * 0.3, roofMat, w * 0.15, h + 1.4, -d * 0.12, group);
@@ -1513,6 +1633,10 @@ function makeContext() {
     [50, -2, 20, 16, 18],
     [-96, 62, 24, 22, 20],
     [96, 66, 22, 18, 20],
+    [-58, -34, 18, 26, 16],
+    [62, -30, 16, 21, 15],
+    [-118, 4, 20, 15, 18],
+    [128, 6, 18, 24, 17],
   ];
 
   blocks.forEach(([x, z, w, h, d], i) => {
