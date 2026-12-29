@@ -390,55 +390,56 @@ function contactShadowTexture() {
   return blobTexture;
 }
 
-// body silhouette in the XY plane, extruded across the car's width
-function carBodyGeometry(len: number, width: number, h: number) {
+// side silhouette: long bonnet, a low roof set back, a short tail
+function carBodyGeometry(len: number, width: number, h: number, ride: number) {
   const L = len / 2;
   const s = new THREE.Shape();
-  s.moveTo(-L + 0.24, 0);
-  s.lineTo(L - 0.3, 0);
-  s.quadraticCurveTo(L, 0, L, 0.22);
-  s.lineTo(L, h * 0.58);
-  s.quadraticCurveTo(L, h * 0.88, L - 0.42, h * 0.92);
-  s.lineTo(L * 0.34, h);
-  s.lineTo(-L * 0.42, h);
-  s.lineTo(-L + 0.46, h * 0.97);
-  s.quadraticCurveTo(-L, h * 0.92, -L, h * 0.66);
-  s.lineTo(-L, 0.24);
-  s.quadraticCurveTo(-L, 0, -L + 0.24, 0);
+  s.moveTo(-L + 0.2, 0);
+  s.lineTo(L - 0.24, 0);
+  s.quadraticCurveTo(L, 0, L, 0.18);
+  s.lineTo(L - 0.02, h * 0.52);
+  s.quadraticCurveTo(L - 0.06, h * 0.82, L - 0.55, h * 0.86);
+  s.lineTo(L * 0.3, h * 0.97);
+  s.lineTo(-L * 0.34, h);
+  s.lineTo(-L + 0.5, h * 0.95);
+  s.quadraticCurveTo(-L, h * 0.88, -L, h * 0.6);
+  s.lineTo(-L, 0.2);
+  s.quadraticCurveTo(-L, 0, -L + 0.2, 0);
   const geo = new THREE.ExtrudeGeometry(s, {
-    depth: Math.max(0.2, width - 0.26),
+    depth: Math.max(0.2, width - 0.3),
     bevelEnabled: true,
-    bevelThickness: 0.1,
-    bevelSize: 0.1,
+    bevelThickness: 0.11,
+    bevelSize: 0.11,
     bevelSegments: 3,
-    curveSegments: 8,
+    curveSegments: 10,
     steps: 1,
   });
-  geo.translate(0, 0, -(width - 0.26) / 2);
+  geo.translate(0, 0, -(width - 0.3) / 2);
   geo.computeVertexNormals();
+  geo.translate(0, ride, 0);
   return geo;
 }
 
-// greenhouse: slanted windscreen + rear screen, narrower than the body
+// greenhouse: raked screen, fast rear screen, narrower than the body
 function carCabinGeometry(cabinLen: number, width: number, cabinH: number) {
   const F = cabinLen * 0.5;
   const R = -cabinLen * 0.5;
   const s = new THREE.Shape();
-  s.moveTo(R + 0.1, 0);
-  s.lineTo(F - 0.1, 0);
-  s.lineTo(F - cabinLen * 0.26, cabinH);
-  s.lineTo(R + cabinLen * 0.16, cabinH);
-  s.lineTo(R + 0.1, 0);
+  s.moveTo(R + 0.06, 0);
+  s.lineTo(F - 0.06, 0);
+  s.lineTo(F - cabinLen * 0.3, cabinH);
+  s.lineTo(R + cabinLen * 0.2, cabinH);
+  s.lineTo(R + 0.06, 0);
   const geo = new THREE.ExtrudeGeometry(s, {
-    depth: Math.max(0.2, width - 0.36),
+    depth: Math.max(0.2, width - 0.42),
     bevelEnabled: true,
-    bevelThickness: 0.09,
-    bevelSize: 0.09,
+    bevelThickness: 0.08,
+    bevelSize: 0.08,
     bevelSegments: 3,
-    curveSegments: 6,
+    curveSegments: 8,
     steps: 1,
   });
-  geo.translate(0, 0, -(width - 0.36) / 2);
+  geo.translate(0, 0, -(width - 0.42) / 2);
   geo.computeVertexNormals();
   return geo;
 }
@@ -446,129 +447,165 @@ function carCabinGeometry(cabinLen: number, width: number, cabinH: number) {
 function makeCars() {
   const group = new THREE.Group();
   const cars: Car[] = [];
-  const colours = ["#cfcac1", "#2f3a4a", "#8f2a22", "#1f2b2a", "#4a4f57", "#8f6b3a", "#16181f"];
-  const tyre = mat({ color: "#0f0f12", roughness: 0.95 });
-  const rim = mat({ color: "#b9bcc2", roughness: 0.3, metalness: 0.9, envMapIntensity: 1.4 });
-  const hub = mat({ color: "#2a2c31", roughness: 0.6, metalness: 0.6 });
-  const glass = new THREE.MeshStandardMaterial({
-    color: "#22323d",
-    roughness: 0.08,
-    metalness: 0.85,
-    envMapIntensity: 2.2,
+  const paint = ["#d8d5cf", "#22303f", "#8b1f24", "#1d2422", "#3d4450", "#8a6b3c", "#101216", "#5c6470"];
+  const tyre = mat({ color: "#0e0e11", roughness: 0.95 });
+  const rimMat = mat({ color: "#c6c9ce", roughness: 0.22, metalness: 0.95, envMapIntensity: 1.6 });
+  const rimDark = mat({ color: "#25272b", roughness: 0.5, metalness: 0.7 });
+  const glass = new THREE.MeshPhysicalMaterial({
+    color: "#101a20",
+    roughness: 0.04,
+    metalness: 0.4,
+    envMapIntensity: 2.4,
+    clearcoat: 1,
+    clearcoatRoughness: 0.02,
   });
-  const trim = mat({ color: "#15171b", roughness: 0.55, metalness: 0.3 });
+  const trim = mat({ color: "#121417", roughness: 0.45, metalness: 0.5 });
+  const chrome = mat({ color: "#b9bcc2", roughness: 0.15, metalness: 1, envMapIntensity: 1.8 });
   const head = new THREE.MeshStandardMaterial({
-    color: "#fff6e2",
-    emissive: new THREE.Color("#ffeccb"),
-    emissiveIntensity: 2.6,
-    roughness: 0.25,
+    color: "#f4f7ff",
+    emissive: new THREE.Color("#dce8ff"),
+    emissiveIntensity: 3.2,
+    roughness: 0.2,
   });
   const tail = new THREE.MeshStandardMaterial({
-    color: "#ff3a2a",
-    emissive: new THREE.Color("#ff2f22"),
-    emissiveIntensity: 2.2,
+    color: "#ff2a1f",
+    emissive: new THREE.Color("#ff2a1f"),
+    emissiveIntensity: 2.6,
     roughness: 0.3,
   });
   const blobMat = new THREE.MeshBasicMaterial({
     map: contactShadowTexture(),
     transparent: true,
-    opacity: 0.8,
+    opacity: 0.82,
     depthWrite: false,
     toneMapped: false,
   });
 
-  // three silhouettes so the traffic does not read as one repeated car
+  // saloon, SUV, compact - modern proportions: long bonnet, cab set back,
+  // short overhangs, big wheels
   const specs = [
-    { len: 4.55, width: 1.86, h: 0.68, cabinLen: 2.55, cabinH: 0.62 },
-    { len: 4.85, width: 1.96, h: 0.82, cabinLen: 3.0, cabinH: 0.72 },
-    { len: 4.05, width: 1.8, h: 0.64, cabinLen: 2.35, cabinH: 0.6 },
+    { len: 4.86, width: 1.9, h: 0.62, cabinLen: 2.3, cabinH: 0.44, wheelR: 0.37, ride: 0.32 },
+    { len: 4.94, width: 1.99, h: 0.8, cabinLen: 2.6, cabinH: 0.56, wheelR: 0.43, ride: 0.4 },
+    { len: 4.24, width: 1.83, h: 0.6, cabinLen: 2.05, cabinH: 0.42, wheelR: 0.35, ride: 0.31 },
   ];
+
+  const wheelFor = (r: number) => {
+    const g = new THREE.Group();
+    const t = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.25, 20), tyre);
+    t.rotation.x = Math.PI / 2;
+    t.castShadow = true;
+    g.add(t);
+    const disc = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.68, r * 0.68, 0.26, 20), rimMat);
+    disc.rotation.x = Math.PI / 2;
+    g.add(disc);
+    const spokes: THREE.BufferGeometry[] = [];
+    for (let i = 0; i < 5; i++) {
+      const s = new THREE.BoxGeometry(r * 1.1, r * 0.13, 0.27);
+      s.rotateZ((i / 5) * Math.PI * 2);
+      spokes.push(s);
+    }
+    const hub = new THREE.CylinderGeometry(r * 0.2, r * 0.2, 0.28, 10);
+    hub.rotateX(Math.PI / 2);
+    spokes.push(hub);
+    const spokeMesh = new THREE.Mesh(mergeGeometries(spokes), rimDark);
+    g.add(spokeMesh);
+    return g;
+  };
 
   for (let i = 0; i < 9; i++) {
     const spec = specs[i % specs.length];
     const g = new THREE.Group();
-    const bodyMat = mat({
-      color: colours[i % colours.length],
-      roughness: 0.28,
-      metalness: 0.72,
+    const bodyMat = new THREE.MeshPhysicalMaterial({
+      color: paint[i % paint.length],
+      roughness: 0.22,
+      metalness: 0.85,
       envMapIntensity: 1.5,
+      clearcoat: 1,
+      clearcoatRoughness: 0.06,
     });
-    const { len, width, h, cabinLen, cabinH } = spec;
+    const { len, width, h, cabinLen, cabinH, wheelR, ride } = spec;
 
-    // body
-    const body = new THREE.Mesh(carBodyGeometry(len, width, h), bodyMat);
-    body.position.y = 0.34;
+    const body = new THREE.Mesh(carBodyGeometry(len, width, h, ride), bodyMat);
     body.castShadow = true;
-    body.receiveShadow = false;
     g.add(body);
 
-    // greenhouse sits on the body, set back a touch so the hood reads long
+    // character line along the flanks, and a sill in shadow
+    const line = new THREE.Mesh(new THREE.BoxGeometry(len * 0.94, 0.05, width + 0.02), bodyMat);
+    line.position.set(0, ride + h * 0.52, 0);
+    g.add(line);
+    const sill = new THREE.Mesh(new THREE.BoxGeometry(len * 0.8, 0.14, width - 0.04), trim);
+    sill.position.set(0, ride + 0.02, 0);
+    g.add(sill);
+
     const cabin = new THREE.Mesh(carCabinGeometry(cabinLen, width, cabinH), glass);
-    cabin.position.set(-0.12, 0.34 + h - 0.02, 0);
+    cabin.position.set(len * 0.04, ride + h - 0.02, 0);
     cabin.castShadow = false;
     g.add(cabin);
 
-    // body-coloured roof panel over the glass
-    const roof = new THREE.Mesh(
-      new THREE.BoxGeometry(cabinLen * 0.56, 0.08, width - 0.42),
-      bodyMat
-    );
-    roof.position.set(-0.12 + cabinLen * 0.05, 0.34 + h + cabinH - 0.03, 0);
+    // gloss-black pillars and a body-colour roof
+    for (const px of [len * 0.04 - cabinLen * 0.3, len * 0.04 + cabinLen * 0.32]) {
+      for (const sz of [-1, 1]) {
+        const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.1, cabinH * 0.92, 0.07), trim);
+        pillar.position.set(px, ride + h + cabinH * 0.5, sz * (width / 2 - 0.27));
+        g.add(pillar);
+      }
+    }
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(cabinLen * 0.5, 0.07, width - 0.46), bodyMat);
+    roof.position.set(len * 0.04 + cabinLen * 0.05, ride + h + cabinH - 0.02, 0);
     roof.castShadow = false;
     g.add(roof);
 
-    // pillars between the side glass, so the cabin is not one glass slab
-    for (const px of [-0.12 - cabinLen * 0.28, -0.12 + cabinLen * 0.3]) {
-      for (const sz of [-1, 1]) {
-        const pillar = box(0.07, cabinH * 0.9, 0.06, trim, px, 0.34 + h + cabinH * 0.48, sz * (width / 2 - 0.24), g);
-        pillar.castShadow = false;
-      }
+    // mirrors
+    for (const sz of [-1, 1]) {
+      const mir = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.09, 0.2), trim);
+      mir.position.set(len * 0.04 + cabinLen * 0.44, ride + h + cabinH * 0.3, sz * (width / 2 + 0.04));
+      g.add(mir);
     }
 
-    // wheels: tyre + rim + hub, slightly recessed into the body
-    const wheelR = spec.h > 0.75 ? 0.4 : 0.35;
+    // wheels, set into shallow arches
     for (const sx of [-1, 1]) {
       for (const sz of [-1, 1]) {
-        const wx = sx * (len / 2 - wheelR - 0.34);
-        const wz = sz * (width / 2 - 0.06);
-        const t = new THREE.Mesh(new THREE.CylinderGeometry(wheelR, wheelR, 0.24, 18), tyre);
-        t.rotation.x = Math.PI / 2;
-        t.position.set(wx, wheelR, wz);
-        t.castShadow = true;
-        g.add(t);
-        const r = new THREE.Mesh(new THREE.CylinderGeometry(wheelR * 0.62, wheelR * 0.62, 0.26, 14), rim);
-        r.rotation.x = Math.PI / 2;
-        r.position.set(wx, wheelR, wz);
-        r.castShadow = false;
-        g.add(r);
-        const hb = new THREE.Mesh(new THREE.CylinderGeometry(wheelR * 0.24, wheelR * 0.24, 0.28, 10), hub);
-        hb.rotation.x = Math.PI / 2;
-        hb.position.set(wx, wheelR, wz);
-        hb.castShadow = false;
-        g.add(hb);
+        const wx = sx * (len / 2 - wheelR - 0.3);
+        const wz = sz * (width / 2 - 0.07);
+        const wheel = wheelFor(wheelR);
+        wheel.position.set(wx, wheelR, wz);
+        g.add(wheel);
+        const arch = new THREE.Mesh(new THREE.CylinderGeometry(wheelR * 1.12, wheelR * 1.12, 0.06, 16, 1, true), trim);
+        arch.rotation.x = Math.PI / 2;
+        arch.position.set(wx, wheelR, wz + sz * 0.02);
+        g.add(arch);
       }
     }
 
-    // headlights: slim lenses set into the nose
+    // front end: slim LED signature, wide grille, lower intake
     for (const sz of [-1, 1]) {
-      const hl = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.13, 0.44), head);
-      hl.position.set(len / 2 - 0.03, 0.34 + h * 0.62, sz * (width / 2 - 0.42));
-      g.add(hl);
-      // tail light bar
-      const tl = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.1, 0.4), tail);
-      tl.position.set(-len / 2 + 0.02, 0.34 + h * 0.66, sz * (width / 2 - 0.42));
-      g.add(tl);
+      const lens = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.1, 0.46), head);
+      lens.position.set(len / 2 - 0.05, ride + h * 0.66, sz * (width / 2 - 0.44));
+      g.add(lens);
+      const drl = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.05, 0.5), chrome);
+      drl.position.set(len / 2 - 0.03, ride + h * 0.74, sz * (width / 2 - 0.44));
+      g.add(drl);
+      const rear = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.11, 0.5), tail);
+      rear.position.set(-len / 2 + 0.04, ride + h * 0.68, sz * (width / 2 - 0.42));
+      g.add(rear);
     }
-    // grille + front splitter, dark, so the nose reads as a modern front end
-    const grille = box(0.06, 0.16, width * 0.62, trim, len / 2 - 0.01, 0.34 + h * 0.34, 0, g);
-    grille.castShadow = false;
-    const splitter = box(0.16, 0.06, width * 0.78, trim, len / 2 - 0.12, 0.34, 0, g);
-    splitter.castShadow = false;
-    const diffuser = box(0.14, 0.07, width * 0.7, trim, -len / 2 + 0.1, 0.34, 0, g);
-    diffuser.castShadow = false;
+    const grille = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.22, width * 0.52), trim);
+    grille.position.set(len / 2 - 0.02, ride + h * 0.42, 0);
+    g.add(grille);
+    const grilleBar = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.04, width * 0.5), chrome);
+    grilleBar.position.set(len / 2 + 0.01, ride + h * 0.5, 0);
+    g.add(grilleBar);
+    const intake = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.14, width * 0.7), trim);
+    intake.position.set(len / 2 - 0.1, ride + 0.06, 0);
+    g.add(intake);
+    const diffuser = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.1, width * 0.62), trim);
+    diffuser.position.set(-len / 2 + 0.08, ride + 0.06, 0);
+    g.add(diffuser);
+    const rearBar = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, width * 0.62), tail);
+    rearBar.position.set(-len / 2 + 0.02, ride + h * 0.62, 0);
+    g.add(rearBar);
 
-    // soft contact shadow under the car
-    const blob = new THREE.Mesh(new THREE.PlaneGeometry(len * 1.12, width * 1.5), blobMat);
+    const blob = new THREE.Mesh(new THREE.PlaneGeometry(len * 1.1, width * 1.45), blobMat);
     blob.rotation.x = -Math.PI / 2;
     blob.position.y = 0.045;
     g.add(blob);
@@ -789,6 +826,123 @@ function fitFloor(floor: THREE.Group, index: number, full: boolean) {
   floor.add(glow);
 }
 
+// The floor the camera walks through: a real apartment with a hall, a living
+// room, a bedroom and a kitchen, joined by doorways, open at the front where
+// the camera enters and open at the back where it leaves.
+function fitPortalFloor(floor: THREE.Group, lowPower: boolean) {
+  const solid: GeoBag = [];
+  const emis: GeoBag = [];
+  const wallY = (FLOOR_H - 0.5) / 2 + 0.42;
+  const wallH = FLOOR_H - 0.5;
+  const wallC = "#cfc6b6";
+  const wallWarm = "#c3b7a4";
+
+  // floor plate
+  bx(solid, 12.6, 0.07, 12.6, 0, 0.4, 0, "#8a6f52");
+
+  // hall walls, with a doorway into each rear room
+  for (const sx of [-1, 1]) {
+    bx(solid, 0.18, wallH, 4.0, sx * 1.8, wallY, 4.2, wallC);
+    bx(solid, 0.18, wallH, 2.2, sx * 1.8, wallY, -2.0, wallC);
+    bx(solid, 0.18, wallH, 1.0, sx * 1.8, wallY, -5.6, wallC);
+  }
+  // back wall with the exit doorway at its centre
+  for (const sx of [-1, 1]) {
+    bx(solid, 4.2, wallH, 0.18, sx * 3.4, wallY, -6.2, wallC);
+  }
+  // partition between the living room and the bedroom
+  bx(solid, 3.0, wallH, 0.18, -4.6, wallY, -3.6, wallWarm);
+  bx(solid, 1.2, wallH, 0.18, -2.4, wallY, -3.6, wallWarm);
+
+  // living room (left, front): sofa facing a media wall, rug, table
+  bx(solid, 2.6, 0.4, 0.95, -3.2, 0.62, -1.9, "#5f6b6b");
+  bx(solid, 2.6, 0.6, 0.22, -3.2, 0.86, -1.52, "#5f6b6b");
+  bx(solid, 0.24, 0.5, 0.95, -4.45, 0.8, -1.9, "#5f6b6b");
+  bx(solid, 0.24, 0.5, 0.95, -1.95, 0.8, -1.9, "#5f6b6b");
+  bx(solid, 0.6, 0.14, 0.6, -3.7, 0.89, -1.9, "#efe6d4");
+  bx(solid, 0.6, 0.14, 0.6, -2.7, 0.89, -1.9, "#efe6d4");
+  bx(solid, 1.2, 0.06, 0.7, -3.2, 0.56, -2.9, "#6f5236");
+  bx(solid, 2.6, 0.02, 1.6, -3.2, 0.45, -2.1, "#b06a4a");
+  bx(solid, 0.22, 1.9, 2.2, -6.1, 1.35, -2.0, "#6f5236");
+  bx(solid, 0.1, 1.5, 2.4, -6.05, 1.9, -2.0, "#12161a");
+  const tv = new THREE.PlaneGeometry(2.2, 1.25);
+  tv.rotateY(Math.PI / 2);
+  tv.translate(-5.98, 1.9, -2.0);
+  emis.push(tv);
+
+  // bedroom (left, rear): bed, wardrobe, nightstand
+  bx(solid, 1.6, 0.3, 1.95, -3.6, 0.54, -4.9, "#6f5236");
+  bx(solid, 1.5, 0.18, 1.88, -3.6, 0.77, -4.9, "#e6ded0");
+  bx(solid, 1.52, 0.12, 1.1, -3.6, 0.87, -4.55, "#b06a4a");
+  bx(solid, 1.7, 0.85, 0.1, -3.6, 0.82, -5.95, "#8a6a45");
+  bx(solid, 0.52, 0.14, 0.3, -3.95, 0.92, -5.6, "#c8c2b6");
+  bx(solid, 0.52, 0.14, 0.3, -3.25, 0.92, -5.6, "#c8c2b6");
+  bx(solid, 1.2, 2.0, 0.55, -5.5, 1.4, -4.4, "#8a6a45");
+
+  // kitchen (right): counter run, fridge, island
+  bx(solid, 0.62, 0.86, 3.6, 5.85, 0.83, -3.6, "#c8c2b6");
+  bx(solid, 0.34, 0.5, 3.6, 5.9, 2.06, -3.6, "#8a6a45");
+  bx(solid, 0.7, 1.85, 0.7, 5.7, 1.32, -5.6, "#8b9098");
+  bx(solid, 1.5, 0.86, 0.75, 3.6, 0.83, -3.0, "#8a6a45");
+  bx(solid, 1.7, 0.07, 0.9, 3.4, 0.76, -1.9, "#8a6a45");
+  for (const dz of [-0.3, 0.3]) {
+    bx(solid, 0.42, 0.06, 0.42, 2.9, 0.45, -1.9 + dz, "#8d7f6d");
+    bx(solid, 0.42, 0.42, 0.06, 2.9, 0.68, -1.9 + dz, "#8d7f6d");
+  }
+
+  // hall: console, rug, coat rail
+  bx(solid, 1.5, 0.08, 0.4, 0, 0.78, 4.4, "#8a6a45");
+  bx(solid, 0.1, 0.76, 0.1, -0.6, 0.42, 4.4, "#6f5236");
+  bx(solid, 0.1, 0.76, 0.1, 0.6, 0.42, 4.4, "#6f5236");
+  bx(solid, 2.0, 0.02, 3.0, 0, 0.45, 2.6, "#8d7f6d");
+  bx(solid, 0.06, 0.06, 1.6, 1.72, 1.9, 3.4, "#2f2c29");
+
+  // ceiling lights in each space
+  for (const [x, z] of [[0, 3.2], [-3.2, -2.0], [-3.6, -4.9], [4.0, -3.4]] as Array<[number, number]>) {
+    const panel = new THREE.PlaneGeometry(1.1, 0.55);
+    panel.rotateX(Math.PI / 2);
+    panel.translate(x, FLOOR_H - 0.16, z);
+    emis.push(panel);
+  }
+
+  const body = new THREE.Mesh(
+    mergeGeometries(solid),
+    new THREE.MeshStandardMaterial({
+      vertexColors: true,
+      roughness: 0.86,
+      metalness: 0.04,
+      envMapIntensity: 0.5,
+      emissive: new THREE.Color("#4a3c2c"),
+      emissiveIntensity: 0.9,
+    })
+  );
+  body.castShadow = false;
+  body.receiveShadow = false;
+  floor.add(body);
+
+  const glow = new THREE.Mesh(
+    mergeGeometries(emis),
+    new THREE.MeshStandardMaterial({
+      color: "#ffe8c8",
+      emissive: new THREE.Color("#ffd6a2"),
+      emissiveIntensity: 1.7,
+      side: THREE.DoubleSide,
+      roughness: 0.5,
+    })
+  );
+  glow.castShadow = false;
+  floor.add(glow);
+
+  if (!lowPower) {
+    const warm = new THREE.PointLight(0xffe0bb, 22, 14, 2);
+    warm.position.set(-3.2, FLOOR_H - 0.6, -2.4);
+    floor.add(warm);
+    const hall = new THREE.PointLight(0xffe6c8, 14, 12, 2);
+    hall.position.set(0, FLOOR_H - 0.6, 2.8);
+    floor.add(hall);
+  }
+}
+
 function makeBuilding(lowPower: boolean) {
   const group = new THREE.Group();
 
@@ -912,105 +1066,7 @@ function makeBuilding(lowPower: boolean) {
     addFacade(floor, 1, -1, gy0, gy1, false);
 
     if (i === PORTAL_FLOOR) {
-      // living room on the floor the camera flies through
-      const wallMat = mat({ color: "#8d8578", roughness: 0.95 });
-      const floorMat = mat({ color: "#8a6f52", roughness: 0.75 });
-      const rugMat = mat({ color: "#b56a4d", roughness: 1 });
-      const sofaMat = mat({ color: "#c4b7a1", roughness: 0.92 });
-      const cushionMat = mat({ color: "#efe6d4", roughness: 0.95 });
-
-      box(0.24, gy1 - 0.36, D - 0.8, wallMat, -5.6, 0.36 + (gy1 - 0.36) / 2, 0, floor);
-      box(0.24, gy1 - 0.36, D - 0.8, wallMat, 5.6, 0.36 + (gy1 - 0.36) / 2, 0, floor);
-
-      const plate = box(11.2, 0.06, D - 1.0, floorMat, 0, 0.39, 0, floor);
-      plate.castShadow = false;
-      const rug = box(4.4, 0.02, 3.4, rugMat, -3.0, 0.43, -3.1, floor);
-      rug.castShadow = false;
-
-      // media wall with a doorway the camera flies out through
-      const wallMat2 = mat({ color: "#7b7468", roughness: 0.95 });
-      box(4.9, gy1 - 0.36, 0.26, wallMat2, -3.05, 0.36 + (gy1 - 0.36) / 2, -5.6, floor);
-      box(0.26, gy1 - 0.36, 0.5, wallMat2, -0.65, 0.36 + (gy1 - 0.36) / 2, -5.5, floor);
-
-      // sofa facing the media wall (slightly angled so it reads as furniture)
-      const sofa = new THREE.Group();
-      sofa.position.set(-3.05, 0, -2.0);
-      sofa.rotation.y = -0.22;
-      floor.add(sofa);
-      box(2.9, 0.42, 1.0, sofaMat, 0, 0.68, 0, sofa);
-      box(2.9, 0.74, 0.26, sofaMat, 0, 0.94, 0.42, sofa);
-      box(0.26, 0.54, 1.0, sofaMat, -1.45, 0.8, 0, sofa);
-      box(0.26, 0.54, 1.0, sofaMat, 1.45, 0.8, 0, sofa);
-      box(0.72, 0.16, 0.7, cushionMat, -0.66, 0.97, -0.08, sofa);
-      box(0.72, 0.16, 0.7, cushionMat, 0.66, 0.97, -0.08, sofa);
-      box(0.44, 0.44, 0.16, mat({ color: "#9c4a33", roughness: 0.95 }), -1.0, 1.0, 0.24, sofa);
-      box(0.4, 0.4, 0.16, mat({ color: "#3f5a52", roughness: 0.95 }), 1.05, 1.0, 0.24, sofa);
-      const legMat = mat({ color: "#2b2622", roughness: 0.6, metalness: 0.3 });
-      for (const lx of [-1.22, 1.22]) {
-        for (const lz of [-0.36, 0.36]) {
-          box(0.08, 0.3, 0.08, legMat, lx, 0.36, lz, sofa);
-        }
-      }
-
-      // floor lamp beside the sofa
-      const lampPole = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.05, 1.7, 8), mat({ color: "#3a352e", roughness: 0.5, metalness: 0.5 }));
-      lampPole.position.set(-4.75, 0.85, -1.35);
-      floor.add(lampPole);
-      const lampShade = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.3, 0.36, 0.34, 14, 1, true),
-        new THREE.MeshStandardMaterial({
-          color: "#ffe9c8",
-          emissive: new THREE.Color("#ffd7a4"),
-          emissiveIntensity: 1.4,
-          side: THREE.DoubleSide,
-        })
-      );
-      lampShade.position.set(-4.75, 1.82, -1.35);
-      floor.add(lampShade);
-      const lampLight = new THREE.PointLight(0xffd9a8, 9, 8, 2);
-      lampLight.position.set(-4.75, 1.7, -1.35);
-      floor.add(lampLight);
-
-      box(1.6, 0.1, 0.85, mat({ color: "#2a2622", roughness: 0.6 }), -3.05, 0.62, -3.9, floor);
-      box(0.1, 0.42, 0.1, steel, -3.65, 0.42, -4.1, floor);
-      box(0.1, 0.42, 0.1, steel, -2.45, 0.42, -4.1, floor);
-
-      box(2.9, 0.5, 0.42, mat({ color: "#3a332c", roughness: 0.7 }), -3.05, 0.62, -5.32, floor);
-      const tvBody = box(2.86, 1.72, 0.1, mat({ color: "#0d0e11", roughness: 0.35, metalness: 0.5 }), -3.05, 1.9, -5.4, floor);
-      tvBody.castShadow = false;
-      const screen = new THREE.Mesh(
-        new THREE.PlaneGeometry(2.62, 1.5),
-        new THREE.MeshBasicMaterial({ map: tvTexture(), toneMapped: false })
-      );
-      screen.position.set(-3.05, 1.9, -5.33);
-      floor.add(screen);
-
-      const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.19, 0.44, 10), mat({ color: "#8a8072", roughness: 0.9 }));
-      pot.position.set(3.9, 0.6, -5.6);
-      floor.add(pot);
-      const leaves = new THREE.Mesh(new THREE.SphereGeometry(0.46, 10, 8), mat({ color: "#2f5732", roughness: 0.9 }));
-      leaves.position.set(3.9, 1.22, -5.6);
-      leaves.scale.set(1, 1.15, 1);
-      floor.add(leaves);
-
-      // ceiling light
-      const panel = box(3.2, 0.04, 1.2, new THREE.MeshStandardMaterial({
-        color: "#fff0d8",
-        emissive: new THREE.Color("#ffd7a8"),
-        emissiveIntensity: 1.2,
-      }), -3.0, FLOOR_H - 0.12, -3.0, floor);
-      panel.castShadow = false;
-      const lamp = new THREE.PointLight(0xffe3bd, 26, 22, 2);
-      lamp.position.set(-2.9, FLOOR_H - 0.55, -3.0);
-      floor.add(lamp);
-
-      const daylight = new THREE.PointLight(0xd6e8ff, 22, 20, 2);
-      daylight.position.set(0.4, 1.9, 4.2);
-      floor.add(daylight);
-
-      const tvGlow = new THREE.PointLight(0x9fd2f5, 10, 9, 2);
-      tvGlow.position.set(-3.05, 1.9, -4.6);
-      floor.add(tvGlow);
+      fitPortalFloor(floor, lowPower);
     }
 
     if (i !== PORTAL_FLOOR) {
@@ -1680,11 +1736,16 @@ const KEYS: Key[] = [
   { p: 0.46, pos: [86, 48, 66], look: [0, 34, 0] },
   { p: 0.55, pos: [-96, 54, 82], look: [0, 34, 0] },
   { p: 0.64, pos: [-58, 40, 58], look: [0, 30, 0] },
-  { p: 0.7, pos: [8, 28.4, 22], look: [0, 27.2, 0] },
-  { p: 0.76, pos: [1.6, 27.2, 11], look: [0, 27.2, -6] },
-  { p: 0.82, pos: [0, 27.2, 3.4], look: [0, 27.2, -10] },
-  { p: 0.87, pos: [0, 27.3, -6.4], look: [0, 27.4, -26] },
-  { p: 0.93, pos: [-42, 50, -60], look: [0, 27, 0] },
+  { p: 0.7, pos: [8, 28.6, 22], look: [0, 27.0, 4] },
+  { p: 0.735, pos: [1.2, 27.35, 11], look: [0, 27.2, 2] },
+  { p: 0.765, pos: [0, 27.3, 3.2], look: [0, 27.2, -2] },
+  { p: 0.795, pos: [-1.1, 27.3, -1.2], look: [-4.4, 27.2, -2.6] },
+  { p: 0.83, pos: [-3.3, 27.3, -2.3], look: [-4.6, 27.2, -4.6] },
+  { p: 0.862, pos: [-3.1, 27.3, -4.7], look: [-2.0, 27.2, -5.6] },
+  { p: 0.888, pos: [-1.0, 27.3, -4.3], look: [1.8, 27.2, -1.2] },
+  { p: 0.912, pos: [0.2, 27.3, -1.3], look: [0.3, 27.3, -6.4] },
+  { p: 0.938, pos: [0.2, 27.35, -5.9], look: [0, 27.6, -26] },
+  { p: 0.965, pos: [-42, 50, -60], look: [0, 27, 0] },
   { p: 1.0, pos: [-62, 66, -78], look: [0, 22, 0] },
 ];
 
