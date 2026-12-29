@@ -69,7 +69,8 @@ body[data-tour="inside"] main,
 body[data-tour="inside"] [data-shade],
 body[data-tour="inside"] header[data-nav],
 body[data-tour="inside"] [data-hud] {
-  opacity: 0;
+  /* the nav is set inline by its intro animation, so this has to win */
+  opacity: 0 !important;
 }
 
 body[data-tour="inside"] main {
