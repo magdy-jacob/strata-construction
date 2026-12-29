@@ -1753,15 +1753,24 @@ function keysFor(plan: Plan, floor: number): Key[] {
       const mz = (prev.pos[1] + stop.pos[1]) / 2;
       const hx = Math.max(plan.hall.x0 + 0.45, Math.min(plan.hall.x1 - 0.45, mx));
       const hz = Math.max(plan.hall.z0 + 0.45, Math.min(plan.hall.z1 - 0.45, mz));
-      const outDoor = doorOf(a, prev.pos, 0.55);
-      const inDoor = doorOf(b, stop.pos, 0.55);
+      // the doorway is a narrow gap in the wall, so the camera has to cross it
+      // square on: two points on the door's centre line, one either side of the
+      // wall. A single diagonal from room to hall clips the wall beside it.
+      const outIn = doorOf(a, prev.pos, 0.35);
+      const outOut = doorOf(a, prev.pos, -0.35);
+      const inOut = doorOf(b, stop.pos, -0.35);
+      const inIn = doorOf(b, stop.pos, 0.35);
+      cursor += move * unit * 0.15;
+      keys.push({ p: cursor, pos: [outIn[0], y, outIn[1]], look: [outOut[0], y - 0.1, outOut[1]] });
+      cursor += move * unit * 0.15;
+      keys.push({ p: cursor, pos: [outOut[0], y, outOut[1]], look: [hx, y - 0.15, hz] });
       cursor += move * unit * 0.2;
-      keys.push({ p: cursor, pos: [outDoor[0], y, outDoor[1]], look: [hx, y - 0.15, hz] });
-      cursor += move * unit * 0.3;
-      keys.push({ p: cursor, pos: [hx, y, hz], look: [inDoor[0], y - 0.15, inDoor[1]] });
-      cursor += move * unit * 0.25;
-      keys.push({ p: cursor, pos: [inDoor[0], y, inDoor[1]], look: [sp[0], y - 0.2, sp[2]] });
-      cursor += move * unit * 0.25;
+      keys.push({ p: cursor, pos: [hx, y, hz], look: [inOut[0], y - 0.15, inOut[1]] });
+      cursor += move * unit * 0.15;
+      keys.push({ p: cursor, pos: [inOut[0], y, inOut[1]], look: [inIn[0], y - 0.1, inIn[1]] });
+      cursor += move * unit * 0.15;
+      keys.push({ p: cursor, pos: [inIn[0], y, inIn[1]], look: [sp[0], y - 0.2, sp[2]] });
+      cursor += move * unit * 0.2;
       keys.push({ p: cursor, pos: sp, look: sl });
     } else {
       cursor += move * unit;

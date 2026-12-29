@@ -390,14 +390,14 @@ function stopsFor(plan: Plan): Stop[] {
       // corner where the bath meets a side wall, so the bath, the vanity and
       // the mirror are all in the frame rather than one edge of the tub
       const tub = towards(r, face, 0.85);
-      stops.push({ pos: beside(room, 0.6, sideSign * 0.35), look: tub, aim: EYE_H - LOOK_H - 0.1, of: "bath:door" });
-      stops.push({ pos: beside(room, Math.min(0.95, deepest), sideSign * 0.2), look: tub, aim: EYE_H - LOOK_H - 0.1, of: "bath:in" });
-      stops.push({ pos: beside(room, 0.5, -sideSign * 0.4), look: mid, aim: EYE_H - LOOK_H, of: "bath:wide" });
+      stops.push({ pos: beside(room, 0.6, sideSign * 0.35), look: tub, aim: EYE_H - 0.95, of: "bath:door" });
+      stops.push({ pos: beside(room, Math.min(0.95, deepest), sideSign * 0.2), look: tub, aim: EYE_H - 0.95, of: "bath:in" });
+      stops.push({ pos: beside(room, 0.5, -sideSign * 0.4), look: mid, aim: EYE_H - 0.95, of: "bath:wide" });
       return;
     }
 
     stops.push({
-      pos: beside(room, 0.5 + nudge * 0.4, sideSign * 0.55),
+      pos: beside(room, 0.35 + nudge * 0.3, sideSign * 0.5),
       look: mid,
       aim: EYE_H - LOOK_H,
       of: `${room.kind}:door`,

@@ -207,6 +207,9 @@ type KitArgs = {
   v: Variant;
   hw: number;
   hd: number;
+  // which way the doorway lies, in the kit's own axes: the kit is rotated to
+  // put the furniture against the face wall, so the door moves with it
+  doorLocal: { x: number; z: number };
 };
 
 function livingKit({ out, emis, screens, p, v, hw, hd }: KitArgs) {
@@ -254,19 +257,25 @@ function livingKit({ out, emis, screens, p, v, hw, hd }: KitArgs) {
   bx(out, Math.min(1.45, hw * 2 - 1.35), 0.86, 0.04, 0, 1.95, -hd + 0.14, p.art[1]);
 }
 
-function bedroomKit({ out, p, v, hw, hd }: KitArgs) {
+function bedroomKit({ out, p, v, hw, hd, doorLocal }: KitArgs) {
   const bedW = Math.min(v.kingBed ? 1.9 : 1.6, hw * 2 - 1.4);
-  const cz = -hd + 1.6;
-  bx(out, bedW, 0.3, 1.95, 0, 0.54, cz, p.woodDark);
-  bx(out, bedW - 0.1, 0.18, 1.88, 0, 0.77, cz, p.linen);
-  bx(out, bedW - 0.08, 0.12, 1.1, 0, 0.87, cz + 0.35, p.accent);
-  bx(out, bedW + 0.1, 0.85, 0.1, 0, 0.82, cz - 1.05, p.wood);
-  bx(out, 0.52, 0.14, 0.3, -bedW / 2 - 0.28, 0.92, cz - 0.7, p.stone);
-  bx(out, 0.52, 0.14, 0.3, bedW / 2 + 0.28, 0.92, cz - 0.7, p.stone);
-  bx(out, 0.44, 0.46, 0.4, -bedW / 2 - 0.42, 0.62, cz - 0.95, p.wood);
-  bx(out, 0.44, 0.46, 0.4, bedW / 2 + 0.42, 0.62, cz - 0.95, p.wood);
-  bx(out, 1.2, 2.0, 0.55, hw - 0.5, 1.4, -hd + 1.2, p.wood);
-  bx(out, 0.03, 1.9, 0.5, hw - 0.5, 1.4, -hd + 1.5, p.woodDark);
+  // the bed is pushed away from the doorway so there is a walkway along the
+  // side you come in on, rather than a bed across the door
+  const doorX = Math.abs(doorLocal.x) > Math.abs(doorLocal.z) ? Math.sign(doorLocal.x) : 0;
+  const aisle = Math.max(0, Math.min(0.75, hw - bedW / 2 - 0.95));
+  const bedX = doorX !== 0 ? -doorX * aisle : 0;
+  const cz = -hd + 1.15;
+  bx(out, bedW, 0.3, 1.95, bedX, 0.54, cz, p.woodDark);
+  bx(out, bedW - 0.1, 0.18, 1.88, bedX, 0.77, cz, p.linen);
+  bx(out, bedW - 0.08, 0.12, 1.1, bedX, 0.87, cz + 0.35, p.accent);
+  bx(out, bedW + 0.1, 0.85, 0.1, bedX, 0.82, cz - 1.05, p.wood);
+  bx(out, 0.52, 0.14, 0.3, bedX - bedW / 2 - 0.28, 0.92, cz - 0.7, p.stone);
+  bx(out, 0.52, 0.14, 0.3, bedX + bedW / 2 + 0.28, 0.92, cz - 0.7, p.stone);
+  bx(out, 0.44, 0.46, 0.4, bedX - bedW / 2 - 0.42, 0.62, cz - 0.95, p.wood);
+  bx(out, 0.44, 0.46, 0.4, bedX + bedW / 2 + 0.42, 0.62, cz - 0.95, p.wood);
+  const wardrobeX = doorX !== 0 ? -doorX * (hw - 0.5) : hw - 0.5;
+  bx(out, 1.2, 2.0, 0.55, wardrobeX, 1.4, -hd + 1.2, p.wood);
+  bx(out, 0.03, 1.9, 0.5, wardrobeX, 1.4, -hd + 1.5, p.woodDark);
   if (v.dresser) {
     bx(out, 1.4, 0.8, 0.5, 0, 0.82, hd - 0.45, p.wood);
     bx(out, 1.44, 0.05, 0.52, 0, 1.24, hd - 0.45, p.stone);
@@ -321,19 +330,25 @@ function kitchenKit({ out, emis, p, v, hw, hd }: KitArgs) {
   }
 }
 
-function bathKit({ out, emis, p, v, hw, hd }: KitArgs) {
+function bathKit({ out, emis, p, v, hw, hd, doorLocal }: KitArgs) {
   bx(out, hw * 2 - 0.2, 0.02, hd * 2 - 0.2, 0, 0.45, 0, p.tile);
-  // bath along the back wall
-  bx(out, Math.min(1.7, hw * 2 - 1.2), 0.5, 0.72, 0, 0.7, -hd + 0.4, p.stone);
-  bx(out, Math.min(1.5, hw * 2 - 1.4), 0.06, 0.5, 0, 0.96, -hd + 0.4, p.tile);
+  // the doorway looks at the side of the room rather than down its length, so
+  // the tub slides off the axis and the vanity sits on the door side: coming in
+  // you see the bath, the basin and the mirror instead of a bare wall
+  const doorX = Math.abs(doorLocal.x) > Math.abs(doorLocal.z) ? Math.sign(doorLocal.x) : 0;
+  const tubX = doorX !== 0 ? -doorX * 0.3 : 0;
+  const tubW = Math.min(1.7, hw * 2 - 1.2);
+  bx(out, tubW, 0.5, 0.72, tubX, 0.7, -hd + 0.4, p.stone);
+  bx(out, tubW - 0.2, 0.06, 0.5, tubX, 0.96, -hd + 0.4, p.tile);
   // basin on the side wall with a mirror over it
-  const sx = v.basinSide * (hw - 0.35);
+  const basinSide = doorX !== 0 ? doorX : v.basinSide;
+  const sx = basinSide * (hw - 0.35);
   bx(out, 0.5, 0.14, 0.9, sx, 0.9, 0.2, p.stone);
   bx(out, 0.45, 0.8, 0.85, sx, 0.5, 0.2, p.wood);
-  bx(out, 0.04, 0.9, 0.8, sx + v.basinSide * 0.28, 1.75, 0.2, "#9fb0b8");
+  bx(out, 0.04, 0.9, 0.8, sx + basinSide * 0.28, 1.75, 0.2, "#9fb0b8");
   // wc
-  bx(out, 0.42, 0.4, 0.55, -v.basinSide * (hw - 0.45), 0.62, -hd + 1.5, "#e8e6e1");
-  bx(out, 0.42, 0.3, 0.2, -v.basinSide * (hw - 0.45), 0.95, -hd + 1.28, "#e8e6e1");
+  bx(out, 0.42, 0.4, 0.55, -basinSide * (hw - 0.45), 0.62, -hd + 1.5, "#e8e6e1");
+  bx(out, 0.42, 0.3, 0.2, -basinSide * (hw - 0.45), 0.95, -hd + 1.28, "#e8e6e1");
   // towel rail
   bx(out, 0.06, 0.06, 0.9, -hw + 0.2, 1.4, 1.0, "#8b9098");
   // shelf with a few things on it, so the room is fitted rather than a tub
@@ -531,11 +546,22 @@ export function buildApartment(plan: Plan, index: number, lowPower: boolean): TH
     const kitSolid: GeoBag = [];
     const kitEmis: GeoBag = [];
     const kitScreens: GeoBag = [];
-    kit({ out: kitSolid, emis: kitEmis, screens: kitScreens, p, v, hw, hd });
+    const rot = rotationFor(face);
+    const doorDir: Record<string, { x: number; z: number }> = {
+      front: { x: 0, z: 1 },
+      back: { x: 0, z: -1 },
+      left: { x: -1, z: 0 },
+      right: { x: 1, z: 0 },
+    };
+    const d = doorDir[room.door];
+    const cos = Math.cos(rot);
+    const sin = Math.sin(rot);
+    const doorLocal = { x: d.x * cos - d.z * sin, z: d.x * sin + d.z * cos };
+    kit({ out: kitSolid, emis: kitEmis, screens: kitScreens, p, v, hw, hd, doorLocal });
 
     const m = new THREE.Matrix4()
       .makeTranslation((r.x0 + r.x1) / 2, 0, (r.z0 + r.z1) / 2)
-      .multiply(new THREE.Matrix4().makeRotationY(rotationFor(face)));
+      .multiply(new THREE.Matrix4().makeRotationY(rot));
 
     for (const g of kitSolid) g.applyMatrix4(m);
     for (const g of kitEmis) g.applyMatrix4(m);
