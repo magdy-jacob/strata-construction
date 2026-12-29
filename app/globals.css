@@ -60,21 +60,20 @@ body {
    level, and comes back as it leaves. the level chip stays put. */
 main,
 header[data-nav],
-[data-shade] {
+[data-shade],
+[data-hud] {
   transition: opacity 800ms ease;
 }
 
 body[data-tour="inside"] main,
-body[data-tour="inside"] [data-shade] {
-  opacity: 0.03;
+body[data-tour="inside"] [data-shade],
+body[data-tour="inside"] header[data-nav],
+body[data-tour="inside"] [data-hud] {
+  opacity: 0;
 }
 
 body[data-tour="inside"] main {
   pointer-events: none;
-}
-
-body[data-tour="inside"] header[data-nav] {
-  opacity: 0.08;
 }
 
 /* scrollbar */

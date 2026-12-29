@@ -29,7 +29,7 @@ export default function Hud() {
   }, []);
 
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 hidden md:block">
+    <div data-hud className="pointer-events-none fixed inset-x-0 bottom-0 z-30 hidden md:block">
       <div className="mx-auto flex max-w-[1500px] items-end justify-between px-8 pb-6">
         <div className="flex items-end gap-8">
           <div>
