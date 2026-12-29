@@ -312,18 +312,12 @@ export function buildPremiumLiving(room: Room, wallColor: string) {
   const seatY = unitY + 0.42;
   const put = (b: Box, mat: THREE.Material) => g.add(boxMesh(b, mat));
 
-  put(
-    alongX
-      ? { w: sofaDepth, h: 0.32, d: sofaLen, x: sofaX, y: seatY - 0.16, z: sofaZ }
-      : { w: sofaLen, h: 0.32, d: sofaDepth, x: sofaX, y: seatY - 0.16, z: sofaZ },
-    sofaMat
-  );
-  put(
-    alongX
-      ? { w: 0.28, h: 0.62, d: sofaLen, x: sofaX + sideV[0] * sideSign * 0.34, y: seatY + 0.31, z: sofaZ }
-      : { w: sofaLen, h: 0.62, d: 0.28, x: sofaX, y: seatY + 0.31, z: sofaZ + sideV[1] * sideSign * 0.34 },
-    sofaMat
-  );
+  const base = roundedBox(alongX ? sofaDepth : sofaLen, 0.3, alongX ? sofaLen : sofaDepth, 0.07, sofaMat);
+  base.position.set(sofaX, seatY - 0.16, sofaZ);
+  g.add(base);
+  const backRest = roundedBox(alongX ? 0.3 : sofaLen, 0.64, alongX ? sofaLen : 0.3, 0.08, sofaMat);
+  backRest.position.set(sofaX + sideV[0] * sideSign * 0.34, seatY + 0.3, sofaZ + sideV[1] * sideSign * 0.34);
+  g.add(backRest);
   for (const sgn of [-1, 1]) {
     put(
       alongX
@@ -362,23 +356,27 @@ export function buildPremiumLiving(room: Room, wallColor: string) {
     );
     g.add(c);
   }
+  const legMat = new THREE.MeshStandardMaterial({ color: "#5b3d26", roughness: 0.45, metalness: 0.05 });
   for (const a of [-1, 1]) {
     for (const b of [-1, 1]) {
-      g.add(
-        boxMesh(
-          {
-            w: 0.06,
-            h: 0.16,
-            d: 0.06,
-            x: alongX ? sofaX + a * 0.35 : sofaX + a * (sofaLen / 2 - 0.18),
-            y: unitY + 0.08,
-            z: alongX ? sofaZ + b * (sofaLen / 2 - 0.18) : sofaZ + b * 0.35,
-          },
-          metalMat
-        )
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.018, 0.18, 10), legMat);
+      leg.position.set(
+        alongX ? sofaX + a * 0.34 : sofaX + a * (sofaLen / 2 - 0.2),
+        unitY + 0.09,
+        alongX ? sofaZ + b * (sofaLen / 2 - 0.2) : sofaZ + b * 0.34
       );
+      leg.castShadow = true;
+      g.add(leg);
     }
   }
+  const throwMat = new THREE.MeshStandardMaterial({ ...fabricMaps("#cfc3ae"), roughness: 0.98, side: THREE.DoubleSide });
+  const throwEnd = roundedBox(alongX ? 0.34 : 0.5, 0.5, alongX ? 0.5 : 0.34, 0.04, throwMat);
+  throwEnd.position.set(
+    alongX ? sofaX - sideV[0] * 0.1 : sofaX + (sofaLen / 2 - 0.25),
+    seatY + 0.32,
+    alongX ? sofaZ + (sofaLen / 2 - 0.25) : sofaZ - sideV[1] * 0.1
+  );
+  g.add(throwEnd);
 
   // -------------------------------------------------------------------- rug
   const rugMesh = mesh(new THREE.PlaneGeometry(3.6, 2.6), rugMat, false, true);
