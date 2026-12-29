@@ -351,41 +351,60 @@ function stopsFor(plan: Plan): Stop[] {
   // rooms came down to the plan's size: from a metre inside the door, a bed is
   // a wall. Aiming at the middle and standing back puts floor, furniture and
   // the far wall in the same frame, which is how a room actually reads.
-  const LOOK_H = 1.2; // what the camera aims at, above the floor
+  const LOOK_H = 1.35; // what the camera aims at, above the floor
   const EYE_H = 1.6;
-  // never stand nearer than this to the wall the furniture backs onto, so the
-  // camera keeps its half metre of clearance from the bed, sofa or tub
-  const CLEAR = 0.5;
   const depthTo = (r: Rect, side: Side): number =>
     side === "front" || side === "back" ? r.z1 - r.z0 : r.x1 - r.x0;
+
+  // step to one side of the doorway, so the camera looks into the room on a
+  // slight diagonal. head-on, a bed or a sofa sits square across the frame and
+  // the picture reads like a survey; a step off the axis gives the room depth.
+  const beside = (room: Room, inset: number, sideways: number): Point => {
+    const p = doorPoint(room, inset);
+    switch (room.door) {
+      case "front":
+      case "back":
+        return [p[0] + sideways, p[1]];
+      default:
+        return [p[0], p[1] + sideways];
+    }
+  };
 
   walk.forEach((room, i) => {
     const r = room.rect;
     const face = faceSide(room);
     const nudge = ((plan.id + i) % 3) * 0.18;
+    const sideSign = (plan.id + i) % 2 === 0 ? 1 : -1;
     // the point the camera looks at: the room's middle, shifted a little
     // toward the furniture so the furniture leads the frame
     const mid = towards(r, face, 0.18);
-    // stand no deeper into the room than this, measured from the door wall
-    const deepest = Math.max(0.8, depthTo(r, room.door) - CLEAR - 0.35);
-    const standAt = (inset: number): Point => doorPoint(room, Math.min(inset, deepest));
+    // Stand at most a third of the way into the room. The furniture sits in
+    // the middle of these rooms, so going deeper puts the lens on the bed.
+    const deepest = Math.min(
+      Math.max(0.8, depthTo(r, room.door) - 1.0),
+      0.34 * depthTo(r, room.door)
+    );
 
     if (room.kind === "bath") {
       // a bathroom is small: stand in the doorway and aim diagonally at the
       // corner where the bath meets a side wall, so the bath, the vanity and
       // the mirror are all in the frame rather than one edge of the tub
       const tub = towards(r, face, 0.85);
-      stops.push({ pos: standAt(1.0), look: tub, aim: EYE_H - LOOK_H - 0.15, of: "bath:door" });
-      stops.push({ pos: standAt(1.6), look: tub, aim: EYE_H - LOOK_H - 0.15, of: "bath:in" });
-      stops.push({ pos: standAt(0.7), look: mid, aim: EYE_H - LOOK_H, of: "bath:wide" });
+      stops.push({ pos: beside(room, 0.6, sideSign * 0.35), look: tub, aim: EYE_H - LOOK_H - 0.1, of: "bath:door" });
+      stops.push({ pos: beside(room, Math.min(0.95, deepest), sideSign * 0.2), look: tub, aim: EYE_H - LOOK_H - 0.1, of: "bath:in" });
+      stops.push({ pos: beside(room, 0.5, -sideSign * 0.4), look: mid, aim: EYE_H - LOOK_H, of: "bath:wide" });
       return;
     }
 
-    stops.push({ pos: standAt(1.1 + nudge), look: mid, aim: EYE_H - LOOK_H, of: `${room.kind}:door` });
-    stops.push({ pos: standAt(1.8 + nudge), look: mid, aim: EYE_H - LOOK_H, of: `${room.kind}:in` });
     stops.push({
-      pos: standAt(0.8 + nudge * 0.5),
-      look: towards(r, face, 0.32),
+      pos: beside(room, 0.5 + nudge * 0.4, sideSign * 0.55),
+      look: mid,
+      aim: EYE_H - LOOK_H,
+      of: `${room.kind}:door`,
+    });
+    stops.push({
+      pos: beside(room, deepest, sideSign * 0.15),
+      look: towards(r, face, 0.4),
       aim: EYE_H - LOOK_H,
       of: `${room.kind}:wide`,
     });

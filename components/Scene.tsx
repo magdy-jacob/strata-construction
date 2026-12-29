@@ -141,6 +141,16 @@ export default function Scene() {
         camera.lookAt(camLook);
       }
 
+      // indoors the lens opens up: 42 degrees is the exterior's framing and it
+      // makes a room read as a corridor, so ease to 62 while the walk is inside
+      if (!hero) {
+        const wantFov = walkStore.phase === "inside" ? 62 : isMobile ? 58 : 42;
+        if (Math.abs(camera.fov - wantFov) > 0.02) {
+          camera.fov += (wantFov - camera.fov) * (reduce ? 1 : 0.18);
+          camera.updateProjectionMatrix();
+        }
+      }
+
       world.update(p, t);
       composer.render();
 

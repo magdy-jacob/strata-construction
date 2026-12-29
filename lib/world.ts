@@ -1720,8 +1720,53 @@ function keysFor(plan: Plan, floor: number): Key[] {
   for (let i = 1; i < stops.length; i++) {
     const stop = stops[i];
     const [sp, sl] = shot(stop);
-    cursor += move * unit;
-    keys.push({ p: cursor, pos: sp, look: sl });
+    // between two rooms the straight line cuts through the wall they share, so
+    // the camera walks out into the hall and in again. Without this the frame
+    // goes blank for a beat as the lens passes through masonry.
+    const prev = stops[i - 1];
+    const roomToRoom = !prev.of.includes("exit") && !stop.of.includes("exit");
+    if (roomToRoom) {
+      const roomAt = (pt: [number, number]) =>
+        plan.rooms.find(
+          (r) => pt[0] >= r.rect.x0 && pt[0] <= r.rect.x1 && pt[1] >= r.rect.z0 && pt[1] <= r.rect.z1
+        );
+      // leave by the door of the room we are in, cross the hall, and come in
+      // by the door of the next one: a straight line between two rooms goes
+      // through the wall they share
+      const a = roomAt(prev.pos);
+      const b = roomAt(stop.pos);
+      const doorOf = (r: typeof a, at: [number, number], inset: number): [number, number] => {
+        if (!r) return at;
+        const mid = [(r.rect.x0 + r.rect.x1) / 2, (r.rect.z0 + r.rect.z1) / 2];
+        switch (r.door) {
+          case "front":
+            return [Math.max(r.rect.x0 + 0.3, Math.min(r.rect.x1 - 0.3, at[0])), r.rect.z1 - inset];
+          case "back":
+            return [Math.max(r.rect.x0 + 0.3, Math.min(r.rect.x1 - 0.3, at[0])), r.rect.z0 + inset];
+          case "left":
+            return [r.rect.x0 + inset, Math.max(r.rect.z0 + 0.3, Math.min(r.rect.z1 - 0.3, at[1]))];
+          default:
+            return [r.rect.x1 - inset, Math.max(r.rect.z0 + 0.3, Math.min(r.rect.z1 - 0.3, at[1]))];
+        }
+      };
+      const mx = (prev.pos[0] + stop.pos[0]) / 2;
+      const mz = (prev.pos[1] + stop.pos[1]) / 2;
+      const hx = Math.max(plan.hall.x0 + 0.45, Math.min(plan.hall.x1 - 0.45, mx));
+      const hz = Math.max(plan.hall.z0 + 0.45, Math.min(plan.hall.z1 - 0.45, mz));
+      const outDoor = doorOf(a, prev.pos, 0.55);
+      const inDoor = doorOf(b, stop.pos, 0.55);
+      cursor += move * unit * 0.2;
+      keys.push({ p: cursor, pos: [outDoor[0], y, outDoor[1]], look: [hx, y - 0.15, hz] });
+      cursor += move * unit * 0.3;
+      keys.push({ p: cursor, pos: [hx, y, hz], look: [inDoor[0], y - 0.15, inDoor[1]] });
+      cursor += move * unit * 0.25;
+      keys.push({ p: cursor, pos: [inDoor[0], y, inDoor[1]], look: [sp[0], y - 0.2, sp[2]] });
+      cursor += move * unit * 0.25;
+      keys.push({ p: cursor, pos: sp, look: sl });
+    } else {
+      cursor += move * unit;
+      keys.push({ p: cursor, pos: sp, look: sl });
+    }
     cursor += hold * unit;
     keys.push({ p: cursor, pos: sp, look: sl });
   }

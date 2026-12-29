@@ -542,8 +542,8 @@ export function buildPremiumLiving(room: Room, wallColor: string, detailed = tru
   g.add(new THREE.HemisphereLight("#e6eefc", "#b08a63", 0.5));
   // the media wall faces away from the sun, so give the slats their own wash or
   // the panel reads as black bars at a glance
-  const mediaWash = new THREE.PointLight("#ffdcb6", 4.5, 4.2, 2);
-  mediaWash.position.set(0, floorY + 1.5, -hz + 1.35);
+  const mediaWash = new THREE.PointLight("#ffdcb6", 3.0, 3.6, 2);
+  mediaWash.position.set(0, floorY + 1.95, -hz + 1.1);
   g.add(mediaWash);
 
   const fill = new THREE.PointLight("#ffe3c4", 3, 9, 2);
