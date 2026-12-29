@@ -42,6 +42,8 @@ body {
 .line-mask {
   display: block;
   overflow: hidden;
+  padding: 0.22em 0.04em;
+  margin: -0.22em -0.04em;
 }
 
 .panel {

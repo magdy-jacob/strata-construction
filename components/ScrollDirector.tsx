@@ -36,7 +36,7 @@ export default function ScrollDirector() {
       gsap.utils.toArray<HTMLElement>("[data-reveal]").forEach((el) => {
         gsap.fromTo(
           el,
-          { yPercent: 112 },
+          { yPercent: 200 },
           {
             yPercent: 0,
             duration: 1.15,
@@ -93,7 +93,7 @@ export default function ScrollDirector() {
       const tl = gsap.timeline({ delay: 0.25 });
       tl.fromTo(
         "[data-hero-line]",
-        { yPercent: 108 },
+        { yPercent: 200 },
         { yPercent: 0, duration: 1.25, ease: "power4.out", stagger: 0.1 }
       )
         .fromTo(

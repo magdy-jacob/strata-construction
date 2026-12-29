@@ -68,14 +68,14 @@ export default function Page() {
       </header>
 
       <div className="pointer-events-none fixed inset-0 z-[5] bg-[radial-gradient(ellipse_120%_80%_at_0%_50%,rgba(8,8,10,0.92)_0%,rgba(8,8,10,0.55)_38%,rgba(8,8,10,0)_72%)] md:bg-[radial-gradient(ellipse_80%_70%_at_0%_50%,rgba(8,8,10,0.9)_0%,rgba(8,8,10,0.45)_42%,rgba(8,8,10,0)_75%)]" />
-      <div className="pointer-events-none fixed inset-x-0 bottom-0 z-[5] h-40 bg-gradient-to-t from-ink to-transparent" />
+      <div className="pointer-events-none fixed inset-x-0 bottom-0 z-[5] h-56 bg-gradient-to-t from-ink via-ink/80 to-transparent" />
 
       <main id="top" className="relative z-10">
         {/* ------------------------------- hero ------------------------------- */}
         <section className="relative flex min-h-[100svh] flex-col justify-end overflow-hidden">
           <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-ink via-ink/25 to-transparent" />
           <div className="relative mx-auto w-full max-w-[1500px] px-6 pb-24 pt-32 md:px-8 md:pb-28">
-            <p data-hero-meta className="mono mb-6 text-ember">
+            <p data-hero-meta className="mono mb-6 text-ember drop-shadow-[0_1px_8px_rgba(0,0,0,0.55)]">
               Construction group — est. 1998
             </p>
             <h1 className="display text-[19vw] leading-[0.82] text-bone md:text-[13vw]">
@@ -294,7 +294,7 @@ export default function Page() {
                 <article
                   key={p.name}
                   data-stagger-item
-                  className={`group relative border border-bone/10 bg-ink/50 p-6 transition-colors hover:border-ember/70 md:p-8 ${
+                  className={`group relative border border-bone/10 bg-ink/80 p-6 transition-colors hover:border-ember/70 md:p-8 ${
                     i % 2 === 1 ? "md:translate-y-14" : ""
                   }`}
                 >
