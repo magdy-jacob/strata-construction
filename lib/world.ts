@@ -946,10 +946,10 @@ function fitPortalFloor(floor: THREE.Group, lowPower: boolean) {
   floor.add(glow);
 
   if (!lowPower) {
-    const warm = new THREE.PointLight(0xffe0bb, 11, 13, 2);
+    const warm = new THREE.PointLight(0xffe0bb, 17, 14, 2);
     warm.position.set(-3.2, FLOOR_H - 0.6, -2.4);
     floor.add(warm);
-    const hall = new THREE.PointLight(0xffe6c8, 9, 12, 2);
+    const hall = new THREE.PointLight(0xffe6c8, 12, 12, 2);
     hall.position.set(0, FLOOR_H - 0.6, 2.8);
     floor.add(hall);
   }
@@ -1752,7 +1752,7 @@ const KEYS: Key[] = [
   { p: 0.735, pos: [1.2, 27.35, 11], look: [0, 27.2, 2] },
   { p: 0.765, pos: [0, 27.3, 3.2], look: [0, 27.2, -2] },
   { p: 0.795, pos: [-1.1, 27.3, -1.2], look: [-4.4, 27.2, -2.6] },
-  { p: 0.83, pos: [-2.9, 27.3, -0.6], look: [-5.6, 27.05, -2.6] },
+  { p: 0.83, pos: [-2.3, 27.3, -0.2], look: [-5.3, 27.0, -3.4] },
   { p: 0.862, pos: [-2.2, 27.3, -4.2], look: [-4.6, 27.1, -5.4] },
   { p: 0.888, pos: [-0.9, 27.3, -3.2], look: [4.6, 27.15, -3.4] },
   { p: 0.912, pos: [1.6, 27.3, -2.6], look: [5.9, 27.1, -3.6] },
