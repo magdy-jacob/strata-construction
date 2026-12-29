@@ -147,7 +147,7 @@ export function buildPremiumLiving(room: Room, wallColor: string) {
   });
 
   const floorMat = new THREE.MeshStandardMaterial({
-    ...use(a?.floor, woodMaps("#8d6039", "#5a3b22")),
+    ...use(a?.floor, woodMaps("#9c8467", "#6d5945")),
     color: new THREE.Color("#c9a173"),
     roughness: 0.8,
     metalness: 0,
@@ -332,16 +332,16 @@ export function buildPremiumLiving(room: Room, wallColor: string) {
   g.add(throwEnd);
 
   // -------------------------------------------------------------------- rug
-  const rugMesh = mesh(new THREE.PlaneGeometry(3.2, 2.6), rugMat, false, true);
+  const rugMesh = mesh(new THREE.PlaneGeometry(3.7, 3.3), rugMat, false, true);
   rugMesh.rotation.x = -Math.PI / 2;
-  rugMesh.position.set(sofaX - 1.45, floorY + 0.012, sofaZ + 0.1);
+  rugMesh.position.set(sofaX - 1.15, floorY + 0.02, sofaZ + 0.35);
   g.add(rugMesh);
 
   // ---------------------------------------------------------- coffee table
   const tableX = sofaX - 1.45;
   const tableZ = sofaZ + 0.35;
   const tableMat = new THREE.MeshStandardMaterial({
-    ...use(a?.floor, woodMaps("#8a5f37", "#5f3f24")),
+    ...use(a?.floor, woodMaps("#7d6046", "#57412f")),
     color: new THREE.Color("#a97c4e"),
     roughness: 0.5,
     metalness: 0.02,
@@ -436,7 +436,7 @@ export function buildPremiumLiving(room: Room, wallColor: string) {
   const art = new THREE.Group();
   art.add(boxMesh({ w: 0.06, h: 1.05, d: 1.3, x: 0, y: 0, z: 0 }, frameMat));
   art.add(boxMesh({ w: 0.02, h: 0.94, d: 1.18, x: -0.04, y: 0, z: 0 }, canvasMat, false));
-  art.position.set(hx - 0.05, floorY + 1.8, -2.0);
+  art.position.set(hx - 0.06, floorY + 1.72, -0.55);
   g.add(art);
 
   // --------------------------------------------------------------- curtains
