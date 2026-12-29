@@ -331,7 +331,28 @@ function kitchenKit({ out, emis, p, v, hw, hd }: KitArgs) {
 }
 
 function bathKit({ out, emis, p, v, hw, hd, doorLocal }: KitArgs) {
-  bx(out, hw * 2 - 0.2, 0.02, hd * 2 - 0.2, 0, 0.45, 0, p.tile);
+  // warm stone tile rather than a flat cool colour: at this size the surface is
+  // what sells the room, not the fittings
+  const floorTile = "#b3a597";
+  const wallTile = "#cfc2b1";
+  const bandTile = "#a89a8b";
+  bx(out, hw * 2 - 0.2, 0.02, hd * 2 - 0.2, 0, 0.45, 0, floorTile);
+  // tiled walls up to the ceiling, with a darker band at dado height and grout
+  // lines across it, so the room reads as tiled from the doorway
+  const tileTop = FLOOR_H - 0.05;
+  for (const [nx, nz] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as Array<[number, number]>) {
+    const wx = nx !== 0 ? nx * (hw - 0.015) : 0;
+    const wz = nz !== 0 ? nz * (hd - 0.015) : 0;
+    const w = nx !== 0 ? 0.03 : hw * 2 - 0.03;
+    const d = nz !== 0 ? 0.03 : hd * 2 - 0.03;
+    bx(out, w, tileTop - 0.45, d, wx, 0.45 + (tileTop - 0.45) / 2, wz, wallTile);
+    bx(out, w + 0.005, 0.12, d + 0.005, wx, 1.15, wz, bandTile);
+  }
+  // grout lines on the floor, laid in both directions
+  for (let i = -2; i <= 2; i++) {
+    bx(out, hw * 2 - 0.2, 0.004, 0.012, 0, 0.462, i * 0.42, bandTile);
+    bx(out, 0.012, 0.004, hd * 2 - 0.2, i * 0.42, 0.462, 0, bandTile);
+  }
   // the doorway looks at the side of the room rather than down its length, so
   // the tub slides off the axis and the vanity sits on the door side: coming in
   // you see the bath, the basin and the mirror instead of a bare wall
@@ -367,6 +388,11 @@ function bathKit({ out, emis, p, v, hw, hd, doorLocal }: KitArgs) {
   light.rotateX(Math.PI / 2);
   light.translate(0, FLOOR_H - 0.16, 0);
   emis.push(light);
+  // a warm fitting over the basin as well, so the room is not lit cold and flat
+  const warm = new THREE.PlaneGeometry(0.34, 0.34);
+  warm.rotateX(Math.PI / 2);
+  warm.translate(sx - basinSide * 0.1, FLOOR_H - 0.2, 0.2);
+  emis.push(warm);
 }
 
 function diningKit({ out, emis, p, v, hw, hd }: KitArgs) {

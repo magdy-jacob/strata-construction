@@ -1704,8 +1704,15 @@ function keysFor(plan: Plan, floor: number): Key[] {
       const dx = pc.look[0] - pc.pos[0];
       const dz = pc.look[2] - pc.pos[2];
       const len = Math.hypot(dx, dz) || 1;
+      // the wide shot steps back along its own aim, which on some plans put the
+      // lens through the wall behind the room: a blank frame for a beat. Keep
+      // the pulled position half a metre inside the room it is shooting.
+      const rr = premiumRoom!.rect;
+      const m = 0.45;
+      const px = Math.max(rr.x0 + m, Math.min(rr.x1 - m, pc.pos[0] - (dx / len) * d));
+      const pz = Math.max(rr.z0 + m, Math.min(rr.z1 - m, pc.pos[2] - (dz / len) * d));
       return [
-        [pc.pos[0] - (dx / len) * d, elev + pc.pos[1], pc.pos[2] - (dz / len) * d],
+        [px, elev + pc.pos[1], pz],
         [pc.look[0], elev + pc.look[1], pc.look[2]],
       ];
     }
@@ -1735,18 +1742,22 @@ function keysFor(plan: Plan, floor: number): Key[] {
       // through the wall they share
       const a = roomAt(prev.pos);
       const b = roomAt(stop.pos);
+      // the opening is cut in the middle of the door wall, so the crossing has
+      // to happen on the room's centre line. Aiming it at the stop's own
+      // position put the camera half a metre off the opening, inside the wall.
       const doorOf = (r: typeof a, at: [number, number], inset: number): [number, number] => {
         if (!r) return at;
-        const mid = [(r.rect.x0 + r.rect.x1) / 2, (r.rect.z0 + r.rect.z1) / 2];
+        const midX = (r.rect.x0 + r.rect.x1) / 2;
+        const midZ = (r.rect.z0 + r.rect.z1) / 2;
         switch (r.door) {
           case "front":
-            return [Math.max(r.rect.x0 + 0.3, Math.min(r.rect.x1 - 0.3, at[0])), r.rect.z1 - inset];
+            return [midX, r.rect.z1 - inset];
           case "back":
-            return [Math.max(r.rect.x0 + 0.3, Math.min(r.rect.x1 - 0.3, at[0])), r.rect.z0 + inset];
+            return [midX, r.rect.z0 + inset];
           case "left":
-            return [r.rect.x0 + inset, Math.max(r.rect.z0 + 0.3, Math.min(r.rect.z1 - 0.3, at[1]))];
+            return [r.rect.x0 + inset, midZ];
           default:
-            return [r.rect.x1 - inset, Math.max(r.rect.z0 + 0.3, Math.min(r.rect.z1 - 0.3, at[1]))];
+            return [r.rect.x1 - inset, midZ];
         }
       };
       const mx = (prev.pos[0] + stop.pos[0]) / 2;
@@ -1824,6 +1835,7 @@ export type World = {
   update: (p: number, time: number) => void;
   setWalkFloor: (index: number) => void;
   cameraAt: (p: number, outPos: THREE.Vector3, outLook: THREE.Vector3) => void;
+  debugKeys: (floor: number) => { p: number; pos: [number, number, number]; look: [number, number, number] }[];
   dispose: () => void;
 };
 
@@ -1911,5 +1923,8 @@ export function createWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, l
     dispose,
     setWalkFloor: building.setWalkFloor,
     cameraAt: building.cameraAt,
+    // ?dbg=1: the walk's key frames for a floor, so the path can be checked
+    // against the plan's rooms instead of guessed at from screenshots
+    debugKeys: (floor: number) => keysFor(planFor(floor), floor),
   };
 }
