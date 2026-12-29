@@ -932,6 +932,111 @@ function tvTexture() {
   return tex;
 }
 
+/* -------------------------------- horizon -------------------------------- */
+
+// A bounded world: a planted berm ring, a treeline and a distant skyline,
+// so the ground never runs off to nothing.
+function makeHorizon() {
+  const group = new THREE.Group();
+
+  let seed = 20261229;
+  const rnd = () => {
+    seed = (seed * 16807) % 2147483647;
+    return seed / 2147483647;
+  };
+
+  // planted berm: a ring of low green mounds that hides the edge of the plane
+  const mounds: THREE.BufferGeometry[] = [];
+  const bermCount = 72;
+  for (let i = 0; i < bermCount; i++) {
+    const a = (i / bermCount) * Math.PI * 2;
+    const r = 176 + Math.sin(i * 1.7) * 8;
+    const g = new THREE.SphereGeometry(1, 8, 6);
+    g.scale(30, 7 + (i % 3) * 2.5, 22);
+    g.translate(Math.cos(a) * r, -3.5, Math.sin(a) * r);
+    mounds.push(g);
+  }
+  const berm = new THREE.Mesh(mergeGeometries(mounds), mat({ color: "#25301f", roughness: 1 }));
+  berm.castShadow = false;
+  berm.receiveShadow = false;
+  group.add(berm);
+
+  // treeline in front of the berm
+  const trunks: THREE.BufferGeometry[] = [];
+  const canopyA: THREE.BufferGeometry[] = [];
+  const canopyB: THREE.BufferGeometry[] = [];
+  const treeCount = 190;
+  for (let i = 0; i < treeCount; i++) {
+    const a = (i / treeCount) * Math.PI * 2 + rnd() * 0.03;
+    const r = 132 + rnd() * 34;
+    const x = Math.cos(a) * r;
+    const z = Math.sin(a) * r;
+    const h = 7 + rnd() * 9;
+    const trunk = new THREE.CylinderGeometry(0.3, 0.5, h * 0.5, 5);
+    trunk.translate(x, h * 0.25, z);
+    trunks.push(trunk);
+    const crown = new THREE.SphereGeometry(h * 0.34, 8, 6);
+    crown.scale(1, 1.25 + rnd() * 0.4, 1);
+    crown.translate(x, h * 0.62, z);
+    (i % 2 ? canopyA : canopyB).push(crown);
+  }
+  const trunkMesh = new THREE.Mesh(mergeGeometries(trunks), mat({ color: "#2f2419", roughness: 0.95 }));
+  trunkMesh.castShadow = false;
+  group.add(trunkMesh);
+  for (const [parts, color] of [
+    [canopyA, "#243c22"],
+    [canopyB, "#1d311d"],
+  ] as Array<[THREE.BufferGeometry[], string]>) {
+    const m = new THREE.Mesh(mergeGeometries(parts), mat({ color, roughness: 1 }));
+    m.castShadow = false;
+    m.receiveShadow = false;
+    group.add(m);
+  }
+
+  // distant skyline: two rings of blocks, the far one taller and hazier
+  const windowTex = windowTexture();
+  const rings = [
+    { count: 70, rMin: 196, rMax: 232, hMin: 16, hMax: 54, color: "#2b2d34", intensity: 0.45 },
+    { count: 52, rMin: 246, rMax: 300, hMin: 30, hMax: 96, color: "#25262c", intensity: 0.32 },
+  ];
+  for (const ring of rings) {
+    const geos: THREE.BufferGeometry[] = [];
+    for (let i = 0; i < ring.count; i++) {
+      const a = (i / ring.count) * Math.PI * 2 + rnd() * 0.06;
+      const r = ring.rMin + rnd() * (ring.rMax - ring.rMin);
+      const w = 14 + rnd() * 22;
+      const d = 14 + rnd() * 22;
+      const h = ring.hMin + rnd() * (ring.hMax - ring.hMin);
+      const g = new THREE.BoxGeometry(w, h, d);
+      // scale the uv so windows keep a constant size whatever the block
+      const uv = g.getAttribute("uv") as THREE.BufferAttribute;
+      for (let k = 0; k < uv.count; k++) {
+        uv.setXY(k, uv.getX(k) * Math.max(1, Math.round(w / 5)), uv.getY(k) * Math.max(1, Math.round(h / 4)));
+      }
+      g.translate(Math.cos(a) * r, h / 2 - 1, Math.sin(a) * r);
+      geos.push(g);
+    }
+    const tex = windowTex.clone();
+    tex.needsUpdate = true;
+    const m = new THREE.Mesh(
+      mergeGeometries(geos),
+      new THREE.MeshStandardMaterial({
+        color: ring.color,
+        roughness: 0.92,
+        metalness: 0.1,
+        emissive: new THREE.Color("#ffd9b0"),
+        emissiveMap: tex,
+        emissiveIntensity: ring.intensity,
+      })
+    );
+    m.castShadow = false;
+    m.receiveShadow = false;
+    group.add(m);
+  }
+
+  return group;
+}
+
 function makeContext() {
   const group = new THREE.Group();
 
@@ -1095,6 +1200,7 @@ export function createWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, l
   scene.add(crane.root);
 
   scene.add(makeContext());
+  scene.add(makeHorizon());
 
   const particles = makeParticles(lowPower ? 260 : 600);
   scene.add(particles);
