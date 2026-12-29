@@ -440,6 +440,34 @@ export function buildPremiumLiving(room: Room, wallColor: string) {
   art.position.set(hx - 0.28, floorY + 1.72, -1.85);
   g.add(art);
 
+  // sun bars on the right wall: the reference has the light broken into slats
+  // by the window screen, so the wall carries a pattern rather than one wash
+  const bars = (() => {
+    const c = document.createElement("canvas");
+    c.width = 256;
+    c.height = 128;
+    const x = c.getContext("2d")!;
+    x.fillStyle = "#000";
+    x.fillRect(0, 0, 256, 128);
+    for (let i = 0; i < 9; i++) {
+      const gx = x.createLinearGradient(i * 28, 0, i * 28 + 16, 0);
+      gx.addColorStop(0, "rgba(255,196,128,0)");
+      gx.addColorStop(0.45, "rgba(255,214,160,0.85)");
+      gx.addColorStop(1, "rgba(255,196,128,0)");
+      x.fillStyle = gx;
+      x.fillRect(i * 28 + 2, 0, 14, 128);
+    }
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  })();
+  const sunBars = new THREE.Mesh(
+    new THREE.PlaneGeometry(2.4, 1.5),
+    new THREE.MeshBasicMaterial({ map: bars, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.55 })
+  );
+  sunBars.rotation.y = -Math.PI / 2;
+  sunBars.position.set(hx - 0.03, floorY + 1.45, -1.5);
+  g.add(sunBars);
   // --------------------------------------------------------------- curtains
   const sheer = new THREE.MeshPhysicalMaterial({
     color: "#f4ecdf",
