@@ -996,8 +996,8 @@ function makeHorizon() {
   // distant skyline: two rings of blocks, the far one taller and hazier
   const windowTex = windowTexture();
   const rings = [
-    { count: 70, rMin: 196, rMax: 232, hMin: 16, hMax: 54, color: "#2b2d34", intensity: 0.45 },
-    { count: 52, rMin: 246, rMax: 300, hMin: 30, hMax: 96, color: "#25262c", intensity: 0.32 },
+    { count: 70, rMin: 236, rMax: 276, hMin: 18, hMax: 60, color: "#2b2d34", intensity: 1.5 },
+    { count: 52, rMin: 292, rMax: 350, hMin: 34, hMax: 104, color: "#25262c", intensity: 1.1 },
   ];
   for (const ring of rings) {
     const geos: THREE.BufferGeometry[] = [];
@@ -1037,43 +1037,162 @@ function makeHorizon() {
   return group;
 }
 
+/* ------------------------------ city blocks ------------------------------ */
+
+// A real building: mass, floor bands, a window grid on every face, a lit
+// ground floor and a roofscape. Merged per building so a whole block costs a
+// handful of draw calls.
+function makeCityBuilding(
+  x: number,
+  z: number,
+  w: number,
+  d: number,
+  h: number,
+  seed: number
+) {
+  const group = new THREE.Group();
+  let s = seed;
+  const rnd = () => {
+    s = (s * 16807) % 2147483647;
+    return s / 2147483647;
+  };
+
+  const shellTones = ["#6d6862", "#5d5751", "#787168", "#514c47"];
+  const shell = mat({
+    color: shellTones[Math.floor(rnd() * shellTones.length)],
+    roughness: 0.92,
+    metalness: 0.06,
+    envMapIntensity: 0.5,
+  });
+  const bandMat = mat({ color: "#3f3b36", roughness: 0.88, metalness: 0.08 });
+  const parapetMat = mat({ color: "#7a746b", roughness: 0.9 });
+  const roofMat = mat({ color: "#2f2c29", roughness: 0.95 });
+  const paneLit = new THREE.MeshStandardMaterial({
+    color: "#ffd9a8",
+    emissive: new THREE.Color("#ffcf9a"),
+    emissiveIntensity: 1.05,
+    roughness: 0.45,
+  });
+  const paneDark = new THREE.MeshStandardMaterial({
+    color: "#131920",
+    roughness: 0.2,
+    metalness: 0.55,
+    envMapIntensity: 1.3,
+  });
+  const shopGlow = new THREE.MeshStandardMaterial({
+    color: "#ffe2b8",
+    emissive: new THREE.Color("#ffd0a0"),
+    emissiveIntensity: 1.0,
+    roughness: 0.4,
+  });
+
+  const mass = box(w, h, d, shell, 0, h / 2, 0, group);
+  mass.castShadow = false;
+  mass.receiveShadow = false;
+
+  const floorH = 3.3;
+  const floors = Math.max(2, Math.round(h / floorH));
+
+  const bands: THREE.BufferGeometry[] = [];
+  for (let f = 1; f < floors; f++) {
+    const g = new THREE.BoxGeometry(w + 0.4, 0.24, d + 0.4);
+    g.translate(0, f * floorH, 0);
+    bands.push(g);
+  }
+  const bandMesh = new THREE.Mesh(mergeGeometries(bands), bandMat);
+  bandMesh.castShadow = false;
+  group.add(bandMesh);
+
+  const lit: THREE.BufferGeometry[] = [];
+  const dark: THREE.BufferGeometry[] = [];
+  const faces: Array<{ span: number; place: (g: THREE.BufferGeometry) => void }> = [
+    { span: w, place: (g) => g.translate(0, 0, d / 2 + 0.03) },
+    { span: w, place: (g) => { g.rotateY(Math.PI); g.translate(0, 0, -d / 2 - 0.03); } },
+    { span: d, place: (g) => { g.rotateY(Math.PI / 2); g.translate(w / 2 + 0.03, 0, 0); } },
+    { span: d, place: (g) => { g.rotateY(-Math.PI / 2); g.translate(-w / 2 - 0.03, 0, 0); } },
+  ];
+
+  for (const face of faces) {
+    const bays = Math.max(2, Math.round(face.span / 2.7));
+    const pitch = face.span / bays;
+    const winW = pitch * 0.62;
+    for (let f = 1; f < floors; f++) {
+      const y = f * floorH + floorH * 0.52;
+      for (let b = 0; b < bays; b++) {
+        const cx = -face.span / 2 + pitch * (b + 0.5);
+        const placed = new THREE.PlaneGeometry(winW, floorH * 0.56);
+        placed.translate(cx, y, 0);
+        face.place(placed);
+        (rnd() < 0.34 ? lit : dark).push(placed);
+      }
+    }
+  }
+
+  const litMesh = new THREE.Mesh(mergeGeometries(lit), paneLit);
+  litMesh.castShadow = false;
+  group.add(litMesh);
+  const darkMesh = new THREE.Mesh(mergeGeometries(dark), paneDark);
+  darkMesh.castShadow = false;
+  group.add(darkMesh);
+
+  const shops: THREE.BufferGeometry[] = [];
+  const shopH = 2.5;
+  const shopFaces: Array<[number, number, number, number]> = [
+    [w * 0.86, shopH, 0, d / 2 + 0.05],
+    [w * 0.86, shopH, 0, -d / 2 - 0.05],
+    [d * 0.86, shopH, w / 2 + 0.05, 0],
+    [d * 0.86, shopH, -w / 2 - 0.05, 0],
+  ];
+  shopFaces.forEach(([sw, sh, sx, sz], i) => {
+    const g = new THREE.PlaneGeometry(sw, sh);
+    if (i >= 2) g.rotateY(i === 2 ? Math.PI / 2 : -Math.PI / 2);
+    g.translate(sx, 1.5, sz);
+    shops.push(g);
+  });
+  const shopMesh = new THREE.Mesh(mergeGeometries(shops), shopGlow);
+  shopMesh.castShadow = false;
+  group.add(shopMesh);
+
+  const cap = box(w + 0.5, 0.5, d + 0.5, parapetMat, 0, h + 0.1, 0, group);
+  cap.castShadow = false;
+  const plant = box(w * 0.3, 2.4, d * 0.3, roofMat, w * 0.15, h + 1.4, -d * 0.12, group);
+  plant.castShadow = false;
+  if (rnd() > 0.45) {
+    const tank = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.4, 2.6, 10), roofMat);
+    tank.position.set(-w * 0.22, h + 1.6, d * 0.18);
+    group.add(tank);
+  }
+  if (rnd() > 0.5) {
+    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 6, 5), roofMat);
+    mast.position.set(w * 0.28, h + 3.4, d * 0.24);
+    group.add(mast);
+  }
+
+  group.position.set(x, 0, z);
+  return group;
+}
+
 function makeContext() {
   const group = new THREE.Group();
 
+  // x, z, width, height, depth - kept clear of the road and the tower plaza
   const blocks: Array<[number, number, number, number, number]> = [
     [-112, -88, 26, 34, 22],
-    [-142, 26, 30, 18, 26],
+    [-142, 42, 30, 26, 26],
     [96, -124, 30, 40, 24],
-    [124, 24, 26, 22, 26],
+    [124, 48, 26, 30, 26],
     [-74, 118, 30, 12, 22],
     [82, 108, 22, 26, 22],
     [-186, -146, 40, 48, 30],
     [172, -44, 24, 14, 24],
+    [-46, -4, 22, 20, 18],
+    [50, -2, 20, 16, 18],
+    [-96, 62, 24, 22, 20],
+    [96, 66, 22, 18, 20],
   ];
 
   blocks.forEach(([x, z, w, h, d], i) => {
-    const tex = windowTexture();
-    tex.repeat.set(Math.max(2, Math.round(w / 6)), Math.max(2, Math.round(h / 4)));
-    const facade = new THREE.MeshStandardMaterial({
-      color: "#2a2b31",
-      roughness: 0.9,
-      metalness: 0.15,
-      emissive: new THREE.Color("#ffd9b0"),
-      emissiveMap: tex,
-      emissiveIntensity: 0.55,
-    });
-    const m = box(w, h, d, facade, x, h / 2, z, group);
-    m.castShadow = false;
-    m.receiveShadow = false;
-    if (i % 4 === 0) {
-      const glow = new THREE.MeshStandardMaterial({
-        color: "#ff5a1f",
-        emissive: new THREE.Color("#ff5a1f"),
-        emissiveIntensity: 0.5,
-      });
-      const strip = box(0.4, h * 0.7, 0.4, glow, x + w / 2 + 0.2, h * 0.45, z, group);
-      strip.castShadow = false;
-    }
+    group.add(makeCityBuilding(x, z, w, d, h, 1013 + i * 7919));
   });
 
   return group;
