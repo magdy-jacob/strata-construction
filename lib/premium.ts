@@ -109,15 +109,15 @@ export function premiumCamera(room: Room): { pos: [number, number, number]; look
     cz - x * sin + z * cos,
   ];
   return {
-    pos: toWorld(-0.95, 1.58, PREMIUM_ROOM.d / 2 - 0.3),
-    look: toWorld(0.55, 1.16, -PREMIUM_ROOM.d / 2 + 1.1),
+    pos: toWorld(-0.95, 1.58, (room.rect.z1 - room.rect.z0) / 2 - 0.3),
+    look: toWorld(0.55, 1.16, -(room.rect.z1 - room.rect.z0) / 2 + 1.1),
   };
 }
 
 export function buildPremiumLiving(room: Room, wallColor: string) {
   const g = new THREE.Group();
-  const W = PREMIUM_ROOM.w;
-  const D = PREMIUM_ROOM.d;
+  const W = room.rect.x1 - room.rect.x0;
+  const D = room.rect.z1 - room.rect.z0;
   const hx = W / 2;
   const hz = D / 2;
   const cx = (room.rect.x0 + room.rect.x1) / 2;
@@ -432,11 +432,12 @@ export function buildPremiumLiving(room: Room, wallColor: string) {
 
   // --------------------------------------------------------------------- art
   const frameMat = new THREE.MeshStandardMaterial({ color: "#221d19", roughness: 0.5 });
-  const canvasMat = new THREE.MeshStandardMaterial({ color: "#6f6350", roughness: 0.92 });
+  const canvasMat = new THREE.MeshStandardMaterial({ color: "#3f3a31", roughness: 0.95 });
   const art = new THREE.Group();
-  art.add(boxMesh({ w: 0.08, h: 1.0, d: 1.3, x: 0, y: 0, z: 0 }, frameMat));
-  art.add(boxMesh({ w: 0.02, h: 0.84, d: 1.14, x: -0.05, y: 0, z: 0 }, canvasMat, false));
-  art.position.set(hx - 0.26, floorY + 1.66, -2.1);
+
+  art.add(boxMesh({ w: 0.1, h: 1.16, d: 1.46, x: 0, y: 0, z: 0 }, frameMat));
+  art.add(boxMesh({ w: 0.03, h: 1.0, d: 1.3, x: -0.06, y: 0, z: 0 }, canvasMat, false));
+  art.position.set(hx - 0.28, floorY + 1.72, -1.85);
   g.add(art);
 
   // --------------------------------------------------------------- curtains
