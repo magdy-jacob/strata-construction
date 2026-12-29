@@ -851,8 +851,7 @@ function fitPortalFloor(floor: THREE.Group, lowPower: boolean) {
     bx(solid, 4.2, wallH, 0.18, sx * 3.4, wallY, -6.2, wallC);
   }
   // partition between the living room and the bedroom
-  bx(solid, 3.0, wallH, 0.18, -4.6, wallY, -3.6, wallWarm);
-  bx(solid, 1.2, wallH, 0.18, -2.4, wallY, -3.6, wallWarm);
+  bx(solid, 2.5, wallH, 0.18, -4.85, wallY, -3.6, wallWarm);
 
   // living room (left, front): sofa facing a media wall, rug, table
   bx(solid, 2.6, 0.4, 0.95, -3.2, 0.62, -1.9, "#5f6b6b");
@@ -1740,9 +1739,9 @@ const KEYS: Key[] = [
   { p: 0.735, pos: [1.2, 27.35, 11], look: [0, 27.2, 2] },
   { p: 0.765, pos: [0, 27.3, 3.2], look: [0, 27.2, -2] },
   { p: 0.795, pos: [-1.1, 27.3, -1.2], look: [-4.4, 27.2, -2.6] },
-  { p: 0.83, pos: [-3.3, 27.3, -2.3], look: [-4.6, 27.2, -4.6] },
-  { p: 0.862, pos: [-3.1, 27.3, -4.7], look: [-2.0, 27.2, -5.6] },
-  { p: 0.888, pos: [-1.0, 27.3, -4.3], look: [1.8, 27.2, -1.2] },
+  { p: 0.83, pos: [-2.6, 27.3, -2.3], look: [-2.5, 27.2, -4.6] },
+  { p: 0.862, pos: [-3.4, 27.3, -4.6], look: [-5.0, 27.2, -5.3] },
+  { p: 0.888, pos: [-2.4, 27.3, -4.5], look: [0.8, 27.2, -1.8] },
   { p: 0.912, pos: [0.2, 27.3, -1.3], look: [0.3, 27.3, -6.4] },
   { p: 0.938, pos: [0.2, 27.35, -5.9], look: [0, 27.6, -26] },
   { p: 0.965, pos: [-42, 50, -60], look: [0, 27, 0] },

@@ -18,7 +18,9 @@ export default function Scene() {
     if (!host) return;
 
     const isMobile = window.matchMedia("(max-width: 820px)").matches;
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches || new URLSearchParams(location.search).has("static");
+    const params = new URLSearchParams(location.search);
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches || params.has("static");
+    const pOverride = params.has("p") ? Number(params.get("p")) : NaN;
 
     const renderer = new THREE.WebGLRenderer({
       antialias: !isMobile,
@@ -87,7 +89,7 @@ export default function Scene() {
       const t = clock.getElapsedTime();
       const damp = reduce ? 1 : 0.085;
       scrollStore.value += (scrollStore.target - scrollStore.value) * damp;
-      const p = scrollStore.value;
+      const p = Number.isFinite(pOverride) ? pOverride : scrollStore.value;
 
       pointer.x += (pointer.tx - pointer.x) * 0.05;
       pointer.y += (pointer.ty - pointer.y) * 0.05;
