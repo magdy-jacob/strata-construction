@@ -14,6 +14,7 @@ export type TexSet = {
 };
 
 export type Assets = {
+  wool: TexSet;
   floor: TexSet;
   wall: TexSet;
   linen: TexSet;
@@ -52,12 +53,13 @@ export async function loadAssets(): Promise<Assets> {
     return { map, normalMap, roughnessMap: roughnessMap || undefined };
   };
 
-  const [floor, wall, linen, jersey, oak, env] = await Promise.all([
+  const [floor, wall, linen, jersey, oak, wool, env] = await Promise.all([
     set("plank_flooring_04"),
     set("white_plaster_02"),
     set("rough_linen", false),
     set("cotton_jersey", false),
     set("oak_veneer_02"),
+    set("wool"),
     new Promise<THREE.Texture>((res, rej) =>
       new RGBELoader().load(
         "/tex/venice_sunset.hdr",
@@ -71,6 +73,6 @@ export async function loadAssets(): Promise<Assets> {
     ),
   ]);
 
-  ready = { floor, wall, linen, jersey, oak, env };
+  ready = { floor, wall, linen, jersey, oak, wool, env };
   return ready;
 }

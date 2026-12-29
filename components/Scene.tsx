@@ -8,7 +8,8 @@ import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPa
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { createWorld } from "@/lib/world";
 import { loadAssets } from "@/lib/assets";
-import { doorPoint, faceSide, planFor } from "@/lib/plans";
+import { planFor } from "@/lib/plans";
+import { premiumCamera } from "@/lib/premium";
 import { scrollStore, walkStore, updateWalk } from "@/lib/store";
 
 export default function Scene() {
@@ -52,7 +53,7 @@ export default function Scene() {
     const assetsReady = loadAssets()
       .then((a) => {
         scene.environment = a.env;
-        scene.environmentIntensity = 0.7;
+        scene.environmentIntensity = 0.5;
       })
       .catch(() => undefined);
 
@@ -99,22 +100,10 @@ export default function Scene() {
     if (params.has("hero")) {
       const room = planFor(0).rooms.find((r) => r.kind === "living");
       if (room) {
-        const along = room.door === "front" || room.door === "back" ? "x" : "z";
-        const p0 = doorPoint(room, 1.0);
-        const f0 = doorPoint({ ...room, door: faceSide(room) }, 0.7);
-        const shift = 1.45;
-        hero = {
-          pos: new THREE.Vector3(
-            along === "x" ? p0[0] + shift : p0[0],
-            1.58,
-            along === "x" ? p0[1] : p0[1] + shift
-          ),
-          look: new THREE.Vector3(
-            along === "x" ? f0[0] - shift * 0.55 : f0[0],
-            1.12,
-            along === "x" ? f0[1] : f0[1] - shift * 0.55
-          ),
-        };
+        camera.fov = 48;
+        camera.updateProjectionMatrix();
+        const c = premiumCamera(room);
+        hero = { pos: new THREE.Vector3(...c.pos), look: new THREE.Vector3(...c.look) };
       }
     }
 

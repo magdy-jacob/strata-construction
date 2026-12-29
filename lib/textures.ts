@@ -230,3 +230,52 @@ export function blobShadow(): THREE.Texture {
   cache.set(key, t);
   return t;
 }
+
+// a leaf with an alpha cutout: a long blade with a midrib and a soft edge, used
+// on crossed cards so a plant reads as foliage rather than flat triangles
+export function leafTexture(): THREE.Texture {
+  const key = "leaf";
+  const hit = cache.get(key);
+  if (hit) return hit;
+  const w = 128;
+  const h = 256;
+  const c = document.createElement("canvas");
+  c.width = w;
+  c.height = h;
+  const ctx = c.getContext("2d")!;
+  ctx.clearRect(0, 0, w, h);
+  const g = ctx.createLinearGradient(0, 0, 0, h);
+  g.addColorStop(0, "#4d7d43");
+  g.addColorStop(0.5, "#3f6b3a");
+  g.addColorStop(1, "#2f5230");
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.moveTo(w / 2, 4);
+  ctx.bezierCurveTo(w * 0.98, h * 0.3, w * 0.86, h * 0.82, w / 2, h - 4);
+  ctx.bezierCurveTo(w * 0.14, h * 0.82, w * 0.02, h * 0.3, w / 2, 4);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = "rgba(220,235,210,0.5)";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(w / 2, 10);
+  ctx.lineTo(w / 2, h - 10);
+  ctx.stroke();
+  ctx.strokeStyle = "rgba(200,225,190,0.28)";
+  ctx.lineWidth = 1;
+  for (let i = 1; i < 9; i++) {
+    const y = (h / 10) * i;
+    ctx.beginPath();
+    ctx.moveTo(w / 2, y);
+    ctx.lineTo(w * 0.2, y + 18);
+    ctx.moveTo(w / 2, y);
+    ctx.lineTo(w * 0.8, y + 18);
+    ctx.stroke();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = THREE.ClampToEdgeWrapping;
+  t.wrapT = THREE.ClampToEdgeWrapping;
+  cache.set(key, t);
+  return t;
+}
