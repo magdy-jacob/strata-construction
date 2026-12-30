@@ -419,7 +419,11 @@ function stopsFor(plan: Plan): Stop[] {
       const doorLocalZ = dB[0] * sinB + dB[1] * cosB;
       const doorXb = Math.abs(doorLocalX) > Math.abs(doorLocalZ) ? Math.sign(doorLocalX) : 0;
       const basinSide = doorXb !== 0 ? doorXb : plan.id % 2 === 0 ? -1 : 1;
-      const hwB = (r.x1 - r.x0) / 2;
+      // the half that spans the basin's wall: a quarter-turned room runs the
+      // other way, so the half comes from the other axis (the bath kit is
+      // built with the same swap, so the basin and this stop agree)
+      const turnedB = face === "left" || face === "right";
+      const hwB = (turnedB ? r.z1 - r.z0 : r.x1 - r.x0) / 2;
       const basinLocalX = basinSide * (hwB - 0.35);
       const basinLocalZ = 0.2;
       const basinWorld: Point = [
@@ -430,8 +434,8 @@ function stopsFor(plan: Plan): Stop[] {
       // so the mirror, the top and the bowl are all in the frame
       const midR: Point = [(r.x0 + r.x1) / 2, (r.z0 + r.z1) / 2];
       const stand: Point = [
-        midR[0] - (basinWorld[0] - midR[0]) * 0.72,
-        midR[1] - (basinWorld[1] - midR[1]) * 0.72,
+        midR[0] - (basinWorld[0] - midR[0]) * 0.42,
+        midR[1] - (basinWorld[1] - midR[1]) * 0.42,
       ];
       stops.push({
         pos: [Math.max(r.x0 + 0.4, Math.min(r.x1 - 0.4, stand[0])), Math.max(r.z0 + 0.4, Math.min(r.z1 - 0.4, stand[1]))],

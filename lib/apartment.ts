@@ -538,21 +538,30 @@ function bathKit({ out, emis, p, v, hw, hd, doorLocal }: KitArgs) {
   const bowlIn = new THREE.CylinderGeometry(0.155, 0.135, 0.02, 20);
   bowlIn.translate(sx, 1.42, 0.2);
   out.push(tinted(bowlIn, "#cfcac1"));
-  bx(out, 0.05, 0.24, 0.05, sx + basinSide * 0.24, 1.4, 0.2, "#9aa0a8");
-  bx(out, 0.18, 0.04, 0.05, sx + basinSide * 0.15, 1.5, 0.2, "#9aa0a8");
-  // mirror with a frame and a light bar over the vanity
-  bx(out, 0.04, 0.98, 0.86, sx + basinSide * 0.28, 1.8, 0.2, "#2f2c29");
-  bx(out, 0.03, 0.88, 0.76, sx + basinSide * 0.265, 1.8, 0.2, "#a8b8bf");
-  bx(out, 0.06, 0.05, 0.6, sx + basinSide * 0.26, 2.34, 0.2, "#cfd6d9");
+  // a taller tap that reads against the wall: at counter height the spout was a
+  // nub behind the bowl
+  bx(out, 0.05, 0.34, 0.05, sx + basinSide * 0.24, 1.45, 0.2, "#9aa0a8");
+  bx(out, 0.2, 0.045, 0.05, sx + basinSide * 0.14, 1.6, 0.2, "#9aa0a8");
+  // tiled splashback behind the vanity, so the wall it stands against reads as
+  // a bathroom wall and not bare plaster
+  bx(out, 0.03, 0.95, 1.55, sx + basinSide * 0.3, 1.33, 0.2, "#a8a196");
+  // mirror with a frame and a light bar over the vanity, lifted clear of the
+  // worktop: sitting on the stone it read as a mirror leaning on the counter
+  bx(out, 0.04, 0.86, 0.8, sx + basinSide * 0.28, 1.95, 0.2, "#2f2c29");
+  bx(out, 0.03, 0.76, 0.7, sx + basinSide * 0.265, 1.95, 0.2, "#94a7b0");
+  bx(out, 0.06, 0.05, 0.56, sx + basinSide * 0.26, 2.44, 0.2, "#cfd6d9");
   // wc
   bx(out, 0.42, 0.4, 0.55, -basinSide * (hw - 0.45), 0.62, -hd + 1.5, "#e8e6e1");
   bx(out, 0.42, 0.3, 0.2, -basinSide * (hw - 0.45), 0.95, -hd + 1.28, "#e8e6e1");
-  // towel rail
-  bx(out, 0.06, 0.06, 0.9, -hw + 0.2, 1.4, 1.0, "#8b9098");
+  // towel rail on its brackets with a towel over it: mounted off the wall on
+  // nothing, the old rail read as a bar floating in the middle of the room
+  for (const dz of [-0.38, 0.38]) bx(out, 0.16, 0.04, 0.04, -hw + 0.09, 1.4, 1.0 + dz, "#8b9098");
+  bx(out, 0.05, 0.05, 0.86, -hw + 0.16, 1.4, 1.0, "#8b9098");
+  bx(out, 0.04, 0.5, 0.44, -hw + 0.18, 1.16, 0.82, p.linen);
   // shelf with a few things on it, so the room is fitted rather than a tub
   bx(out, 0.95, 0.04, 0.22, -hw + 0.62, 1.28, -hd + 1.9, p.stone);
   bx(out, 0.16, 0.26, 0.16, -hw + 0.42, 1.43, -hd + 1.9, "#cfd6d9");
-  bx(out, 0.2, 0.18, 0.14, -hw + 0.85, 1.39, -hd + 1.9, p.wood);
+  bx(out, 0.2, 0.18, 0.14, -hw + 0.85, 1.39, -hd + 1.9, p.linen);
   // a glass shower screen and a tiled band, so the room reads as a bathroom
   // from the doorway and not just a tub against a wall
   bx(out, 0.04, 1.9, Math.min(1.2, hd * 2 - 0.9), hw - 0.12, 1.35, -hd + 0.9, "#c9d6da");
@@ -760,7 +769,24 @@ export function buildApartment(plan: Plan, index: number, lowPower: boolean): TH
     const cos = Math.cos(rot);
     const sin = Math.sin(rot);
     const doorLocal = { x: d.x * cos - d.z * sin, z: d.x * sin + d.z * cos };
-    kit({ out: kitSolid, emis: kitEmis, screens: kitScreens, p, v, hw, hd, doorLocal });
+    // A quarter-turned room's kit is authored against the face wall, which runs
+    // the other way, so the two halves must swap: without it the kit was built
+    // 0.65 m wider than the room each side and its furniture came out through
+    // the walls (the bathroom basin landed beyond the door wall, which is why
+    // the vanity stop aimed at a bare wall). Only the bath is swapped so the
+    // kitchen and bedroom frames that already pass are left untouched.
+    const turned = face === "left" || face === "right";
+    const swap = turned && room.kind === "bath";
+    kit({
+      out: kitSolid,
+      emis: kitEmis,
+      screens: kitScreens,
+      p,
+      v,
+      hw: swap ? hd : hw,
+      hd: swap ? hw : hd,
+      doorLocal,
+    });
 
     const m = new THREE.Matrix4()
       .makeTranslation((r.x0 + r.x1) / 2, 0, (r.z0 + r.z1) / 2)
