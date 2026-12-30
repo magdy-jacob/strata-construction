@@ -512,6 +512,32 @@ function stopsFor(plan: Plan): Stop[] {
     });
   });
 
+  // Where the walk crosses the hall between two rooms on opposite sides, add a
+  // corridor stop. Without one the camera swings straight past the corner
+  // between the two rooms and the frame is half wall: that was stop 06, a
+  // corridor shot with a wall corner filling the right of the frame.
+  const crossing: Stop[] = [];
+  const straddles = (a: Stop, b: Stop) =>
+    (a.pos[1] > hall.z1 && b.pos[1] < hall.z0) || (a.pos[1] < hall.z0 && b.pos[1] > hall.z1);
+  for (let i = 0; i < stops.length; i++) {
+    crossing.push(stops[i]);
+    const next = stops[i + 1];
+    if (!next || !straddles(stops[i], next)) continue;
+    const mx = (stops[i].pos[0] + next.pos[0]) / 2;
+    const x = Math.max(hall.x0 + 1.4, Math.min(hall.x1 - 1.4, mx));
+    const midZ = (hall.z0 + hall.z1) / 2;
+    // look down the longer stretch of corridor, so both walls converge and the
+    // window at the end closes the frame instead of a near wall corner
+    const dir = x > 0 ? -1 : 1;
+    crossing.push({
+      pos: [x, midZ],
+      look: [dir * 5.6, midZ],
+      aim: EYE_H - 1.45,
+      of: "hall:cross",
+    });
+  }
+  stops.length = 0;
+  stops.push(...crossing);
   stops.push({ pos: hallExit, look: centre(hall), of: "exit" });
   return stops;
 }
