@@ -362,15 +362,21 @@ function bedroomKit({ out, p, v, hw, hd, doorLocal }: KitArgs) {
   // beside it, so the top is cloth that was pulled straight rather than a box
   // with rounded edges. The third one breaks early at the foot, so the surface
   // is not striped evenly.
-  const folds: Array<[number, number, number, number, number]> = [
-    // across the bed, width, height, lean, how much of the length it covers
-    [-0.28, 0.17, 0.05, 0.07, 0.16],
-    [0.04, 0.22, 0.055, -0.04, 0.1],
-    [0.33, 0.14, 0.042, 0.05, 0.26],
+  // Low and uneven: a duvet pulled straight has soft rises a couple of
+  // centimetres high that wander across the bed, not three ribs of equal
+  // height running the whole length. Heights, widths, offsets and the lean
+  // all differ, and each one fades out before the foot.
+  const folds: Array<[number, number, number, number, number, number]> = [
+    // across the bed, width, height, lean, how much of the length it covers,
+    // how far along the bed it sits
+    [-0.31, 0.3, 0.021, 0.09, 0.3, -0.12],
+    [-0.02, 0.34, 0.026, -0.06, 0.22, 0.06],
+    [0.26, 0.26, 0.018, 0.04, 0.4, -0.18],
+    [0.12, 0.18, 0.014, -0.12, 0.52, 0.2],
   ];
-  for (const [fx, fw, fh, lean, trim] of folds) {
-    soft(out, fw, fh, duvetD - trim, bedX + fx * bedW, duvetTop + fh * 0.25, duvetZ, "#f7f1e6", fh * 0.45, { y: lean });
-    soft(out, 0.024, 0.013, duvetD - trim - 0.12, bedX + fx * bedW + fw * 0.6, duvetTop + 0.005, duvetZ, "#dcd3c1", 0.005);
+  for (const [fx, fw, fh, lean, trim, shift] of folds) {
+    soft(out, fw, fh, duvetD - trim, bedX + fx * bedW, duvetTop + fh * 0.2, duvetZ + shift, "#f6f0e5", fh * 0.5, { y: lean });
+    soft(out, 0.03, 0.008, duvetD - trim - 0.1, bedX + fx * bedW + fw * 0.55, duvetTop + 0.003, duvetZ + shift, "#e4dbcb", 0.004);
   }
   // dropped over both sides and the foot: the duvet has weight, the mattress
   // edge is not a cut line, and the drop has a fold of its own
