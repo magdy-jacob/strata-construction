@@ -11,6 +11,7 @@ import { loadAssets } from "@/lib/assets";
 import { planFor } from "@/lib/plans";
 import { premiumCamera } from "@/lib/premium";
 import { scrollStore, walkStore, updateWalk } from "@/lib/store";
+import { markFonts, markFrame, markWorld } from "@/lib/loadstore";
 
 export default function Scene() {
   const hostRef = useRef<HTMLDivElement>(null);
@@ -107,7 +108,7 @@ export default function Scene() {
       w.__path = (floor: number) => {
         const plan = planFor(floor);
         return {
-          keys: world.debugKeys(floor),
+          keys: world ? world.debugKeys(floor) : [],
           // the stops themselves, not just the interpolated camera keys: with
           // only the keys it was impossible to tell which stop a frame came
           // from, or why a stop aimed where it did
@@ -130,16 +131,44 @@ export default function Scene() {
     );
     camera.position.set(34, 18, 46);
 
-    // texture sets and the HDRI: build the world after they land so the first
-    // frame is already the finished look
+    // texture sets and the HDRI. A map that never arrives leaves the world on
+    // its procedural stand-in rather than failing the load.
     const assetsReady = loadAssets()
       .then((a) => {
-        scene.environment = a.env;
-        scene.environmentIntensity = 0.65;
+        if (a.env) {
+          scene.environment = a.env;
+          scene.environmentIntensity = 0.65;
+        }
       })
       .catch(() => undefined);
 
-    const world = createWorld(scene, renderer, isMobile);
+    // the type is part of the picture: a font that swaps in after the reveal
+    // moves every heading on the page, so the display and mono faces count as
+    // part of what has to be ready
+    const fontsReady = Promise.race([
+      (document.fonts && document.fonts.ready) || Promise.resolve(),
+      new Promise((r) => setTimeout(r, 3000)),
+    ]).then(() => markFonts());
+
+    // The twenty floors are assembled on the frame after this one, not inside
+    // it: the loading screen gets to paint its first real number before the
+    // build takes the main thread.
+    let world: ReturnType<typeof createWorld> | null = null;
+    // build every program the finished material set needs before the screen
+    // comes down, so the first revealed frames do not stutter while the driver
+    // compiles shaders
+    const compile = () => {
+      if (world) renderer.compile(scene, camera);
+    };
+    requestAnimationFrame(() => {
+      window.setTimeout(() => {
+        if (world) return;
+        world = createWorld(scene, renderer, isMobile);
+        markWorld();
+        compile();
+      }, 16);
+    });
+    Promise.all([assetsReady, fontsReady]).then(compile);
 
     const composer = new EffectComposer(renderer);
     composer.setPixelRatio(Math.min(window.devicePixelRatio, isMobile ? 1.4 : 1.8));
@@ -228,12 +257,11 @@ export default function Scene() {
       pointer.y += (pointer.ty - pointer.y) * 0.05;
 
       updateWalk(p);
-      const floor = walkStore.floor;
-      world.setWalkFloor(floor);
+      if (world) world.setWalkFloor(walkStore.floor);
       if (hero) {
         camera.position.copy(hero.pos);
         camera.lookAt(hero.look);
-      } else {
+      } else if (world) {
         world.cameraAt(p, camPos, camLook);
         camera.position.set(camPos.x + pointer.x * 1.4, camPos.y - pointer.y * 0.9, camPos.z);
         camera.lookAt(camLook);
@@ -252,7 +280,7 @@ export default function Scene() {
         }
       }
 
-      world.update(p, t);
+      if (world) world.update(p, t);
       composer.render();
 
       if (probe) {
@@ -271,6 +299,7 @@ export default function Scene() {
       if (first) {
         first = false;
         setReady(true);
+        markFrame();
       }
     });
 
@@ -278,7 +307,7 @@ export default function Scene() {
       renderer.setAnimationLoop(null);
       window.removeEventListener("pointermove", onPointer);
       window.removeEventListener("resize", onResize);
-      world.dispose();
+      world?.dispose();
       composer.dispose();
       renderer.dispose();
       if (renderer.domElement.parentNode === host) {

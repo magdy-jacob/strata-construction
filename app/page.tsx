@@ -3,6 +3,7 @@ import ScrollDirector from "@/components/ScrollDirector";
 import Hud from "@/components/Hud";
 import FloorChooser from "@/components/FloorChooser";
 import TourFade from "@/components/TourFade";
+import Preload from "@/components/Preload";
 
 const nav = [
   { label: "The build", href: "#build" },
@@ -37,6 +38,7 @@ export default function Page() {
   return (
     <>
       <Scene />
+      <Preload />
       <ScrollDirector />
       <FloorChooser />
       <TourFade />

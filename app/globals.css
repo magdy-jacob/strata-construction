@@ -24,6 +24,13 @@ body {
   color: #08080a;
 }
 
+/* while the preloader is up the page behind it does not scroll, so the visitor
+   cannot arrive mid-hero with the walk already moving */
+html.is-loading,
+html.is-loading body {
+  overflow: hidden;
+}
+
 /* thin type helpers */
 .display {
   font-family: var(--font-display), Impact, sans-serif;

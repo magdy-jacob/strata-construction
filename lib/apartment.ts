@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { doorGap, faceSide, openGroup, type Plan, type Room, type RoomKind, type Side } from "./plans";
 import { buildPremiumLiving } from "./premium";
+import { mirrorMaterial } from "./mirror";
 
 const FLOOR_H = 3.2;
 const WALL_H = FLOOR_H - 0.5;
@@ -262,10 +263,19 @@ function roomWalls(out: GeoBag, room: Room, color: string) {
 const rotationFor = (face: Side) =>
   face === "back" ? 0 : face === "front" ? Math.PI : face === "left" ? Math.PI / 2 : -Math.PI / 2;
 
+// A mirror is its own mesh: it cannot go into the merged, vertex-coloured
+// body, because it needs a material that reflects.
+export type MirrorSpec = {
+  geo: THREE.BufferGeometry;
+  pos: THREE.Vector3;
+  normal: THREE.Vector3;
+};
+
 type KitArgs = {
   out: GeoBag;
   emis: GeoBag;
   screens: GeoBag;
+  mirrors?: MirrorSpec[];
   p: Palette;
   v: Variant;
   hw: number;
@@ -345,7 +355,33 @@ function bedroomKit({ out, p, v, hw, hd, doorLocal }: KitArgs) {
   // hanging a little over both sides and the end
   const duvetD = bedD - 0.58;
   const duvetZ = head + 0.46 + duvetD / 2;
-  soft(out, bedW + 0.14, 0.17, duvetD, bedX, floorY + 0.62, duvetZ, duvetCol, 0.075);
+  const duvetW = bedW + 0.14;
+  const duvetTop = floorY + 0.62 + 0.085;
+  soft(out, duvetW, 0.17, duvetD, bedX, floorY + 0.62, duvetZ, duvetCol, 0.075);
+  // folds: soft ridges running the length of the bed, each with a shadow line
+  // beside it, so the top is cloth that was pulled straight rather than a box
+  // with rounded edges. The third one breaks early at the foot, so the surface
+  // is not striped evenly.
+  const folds: Array<[number, number, number, number, number]> = [
+    // across the bed, width, height, lean, how much of the length it covers
+    [-0.28, 0.17, 0.05, 0.07, 0.16],
+    [0.04, 0.22, 0.055, -0.04, 0.1],
+    [0.33, 0.14, 0.042, 0.05, 0.26],
+  ];
+  for (const [fx, fw, fh, lean, trim] of folds) {
+    soft(out, fw, fh, duvetD - trim, bedX + fx * bedW, duvetTop + fh * 0.25, duvetZ, "#f7f1e6", fh * 0.45, { y: lean });
+    soft(out, 0.024, 0.013, duvetD - trim - 0.12, bedX + fx * bedW + fw * 0.6, duvetTop + 0.005, duvetZ, "#dcd3c1", 0.005);
+  }
+  // dropped over both sides and the foot: the duvet has weight, the mattress
+  // edge is not a cut line, and the drop has a fold of its own
+  for (const s2 of [-1, 1]) {
+    const ex = bedX + s2 * (duvetW / 2 + 0.012);
+    soft(out, 0.05, 0.36, duvetD - 0.02, ex, duvetTop - 0.21, duvetZ, duvetCol, 0.02, { z: s2 * 0.06 });
+    soft(out, 0.026, 0.3, 0.14, ex + s2 * 0.022, duvetTop - 0.24, duvetZ - duvetD * 0.2, "#e6ddcc", 0.012, { z: s2 * 0.06 });
+    soft(out, 0.026, 0.26, 0.12, ex + s2 * 0.02, duvetTop - 0.22, duvetZ + duvetD * 0.24, "#e6ddcc", 0.012, { z: s2 * 0.06 });
+  }
+  soft(out, duvetW + 0.02, 0.34, 0.05, bedX, duvetTop - 0.2, duvetZ + duvetD / 2 + 0.014, duvetCol, 0.02, { x: -0.05 });
+  soft(out, duvetW * 0.42, 0.3, 0.026, bedX - duvetW * 0.17, duvetTop - 0.22, duvetZ + duvetD / 2 + 0.032, "#e6ddcc", 0.012, { x: -0.05 });
   // the top edge turned down over the duvet: a roll, not a lip
   roll(out, 0.055, bedW + 0.1, bedX, floorY + 0.7, head + 0.5, sheetCol);
   soft(out, bedW + 0.1, 0.05, 0.26, bedX, floorY + 0.73, head + 0.62, sheetCol, 0.02);
@@ -421,15 +457,25 @@ function kitchenKit({ out, emis, p, v, hw, hd }: KitArgs) {
   // a stone splashback between the worktop and the wall cabinets
   bx(out, runW, 0.34, 0.02, 0, 1.45, -hd + 0.04, p.tile);
   bx(out, runW, 0.6, 0.04, 0, 1.58, -hd + 0.08, p.fronts);
+  // wall cabinets: a carcass with three glazed doors hung on it. Each door is
+  // its own framed panel standing a few millimetres clear of the next, over a
+  // dark recess cut across the carcass face - the shadow gap is what makes a
+  // run of joinery read as doors instead of one painted slab.
   bx(out, runW, 0.62, 0.36, 0, 2.14, -hd + 0.2, p.wood);
-  for (const t of [-0.34, 0, 0.34]) {
-    bx(out, 0.02, 0.58, 0.03, runW * t, 2.14, -hd + 0.39, p.woodDark);
-  }
-  // glazed doors on the wall cabinets, with a shelf line behind the glass
+  bx(out, runW - 0.02, 0.57, 0.02, 0, 2.14, -hd + 0.385, "#1d1d1b");
+  const cabW = runW / 3;
   for (let d = 0; d < 3; d++) {
-    const dx = (d - 1) * (runW / 3);
-    bx(out, runW / 3 - 0.06, 0.5, 0.02, dx, 2.14, -hd + 0.4, "#b9c6c9");
-    bx(out, runW / 3 - 0.1, 0.02, 0.03, dx, 2.1, -hd + 0.41, p.woodDark);
+    const dx = (d - 1) * cabW;
+    const dw = cabW - 0.03;
+    const zf = -hd + 0.4;
+    bx(out, 0.05, 0.52, 0.03, dx - dw / 2 + 0.025, 2.14, zf, p.fronts);
+    bx(out, 0.05, 0.52, 0.03, dx + dw / 2 - 0.025, 2.14, zf, p.fronts);
+    bx(out, dw - 0.1, 0.05, 0.03, dx, 2.375, zf, p.fronts);
+    bx(out, dw - 0.1, 0.05, 0.03, dx, 1.905, zf, p.fronts);
+    // the glass sits behind the frame, with a shelf line showing through it
+    bx(out, dw - 0.1, 0.42, 0.012, dx, 2.14, zf - 0.014, "#b9c6c9");
+    bx(out, dw - 0.12, 0.018, 0.02, dx, 2.1, zf - 0.01, p.woodDark);
+    bx(out, 0.014, 0.09, 0.014, dx + dw / 2 - 0.055, 2.03, zf + 0.024, "#8f887c");
   }
   // tall pantry in the corner, so the run ends on a full-height mass
   bx(out, 0.62, 2.3, 0.66, -hw + 0.34, 1.58, -hd + 0.35, p.wood);
@@ -467,7 +513,7 @@ function kitchenKit({ out, emis, p, v, hw, hd }: KitArgs) {
   }
 }
 
-function bathKit({ out, emis, p, v, hw, hd, doorLocal }: KitArgs) {
+function bathKit({ out, emis, mirrors, p, v, hw, hd, doorLocal }: KitArgs) {
   // warm stone tile rather than a flat cool colour: at this size the surface is
   // what sells the room, not the fittings
   // the room was reading as a white box: tile, tub and floor all sat at the
@@ -518,16 +564,41 @@ function bathKit({ out, emis, p, v, hw, hd, doorLocal }: KitArgs) {
   const tubX = doorX !== 0 ? -doorX * 0.3 : 0;
   const tubW = Math.min(1.7, hw * 2 - 1.2);
   const tubZ = -hd + 0.4;
-  bx(out, tubW, 0.5, 0.72, tubX, 0.7, tubZ, p.stone);
-  // the top as a rim around an open basin, not a slab: a solid top made the tub
-  // read as a bench with a tap on it
-  bx(out, tubW, 0.06, 0.09, tubX, 0.96, tubZ - 0.205, p.tile);
-  bx(out, tubW, 0.06, 0.09, tubX, 0.96, tubZ + 0.205, p.tile);
-  bx(out, 0.09, 0.06, 0.5, tubX - tubW / 2 + 0.045, 0.96, tubZ, p.tile);
-  bx(out, 0.09, 0.06, 0.5, tubX + tubW / 2 - 0.045, 0.96, tubZ, p.tile);
-  bx(out, tubW - 0.18, 0.04, 0.32, tubX, 0.9, tubZ, "#c6cfd1");
-  bx(out, 0.09, 0.22, 0.09, tubX + tubW / 2 - 0.2, 1.07, tubZ, "#9aa0a8");
-  bx(out, 0.2, 0.05, 0.06, tubX + tubW / 2 - 0.31, 1.17, tubZ, "#9aa0a8");
+  // A tub with a basin in it, not a block with a rim laid on top. The old one
+  // was solid, so the water sat a hand's width under the edge and the whole
+  // thing read as a tray; this is a shell with an interior 0.54 m deep, and
+  // the water line low enough that the inside of the near wall shows from the
+  // doorway.
+  const tubY = 0.45;
+  const tubTop = 1.02;
+  const tubD = 0.72;
+  const tubT = 0.1;
+  const tubMid = (tubY + tubTop) / 2;
+  const inX = tubW - tubT * 2;
+  const inZ = tubD - tubT * 2;
+  bx(out, tubW, tubTop - tubY, tubT, tubX, tubMid, tubZ - tubD / 2 + tubT / 2, p.stone);
+  bx(out, tubW, tubTop - tubY, tubT, tubX, tubMid, tubZ + tubD / 2 - tubT / 2, p.stone);
+  bx(out, tubT, tubTop - tubY, tubD, tubX - tubW / 2 + tubT / 2, tubMid, tubZ, p.stone);
+  bx(out, tubT, tubTop - tubY, tubD, tubX + tubW / 2 - tubT / 2, tubMid, tubZ, p.stone);
+  // the inside faces in enamel rather than stone, so the depth is visible
+  bx(out, inX, tubTop - tubY - 0.02, 0.016, tubX, tubMid, tubZ - tubD / 2 + tubT, "#ece7dc");
+  bx(out, inX, tubTop - tubY - 0.02, 0.016, tubX, tubMid, tubZ + tubD / 2 - tubT, "#ece7dc");
+  bx(out, 0.016, tubTop - tubY - 0.02, inZ, tubX - tubW / 2 + tubT, tubMid, tubZ, "#ece7dc");
+  bx(out, 0.016, tubTop - tubY - 0.02, inZ, tubX + tubW / 2 - tubT, tubMid, tubZ, "#ece7dc");
+  // the floor of the basin and the water standing in it
+  bx(out, inX, 0.06, inZ, tubX, tubY + 0.03, tubZ, "#ded9cd");
+  bx(out, inX - 0.03, 0.014, inZ - 0.03, tubX, tubY + 0.18, tubZ, "#8fb2b8");
+  const drain = new THREE.CylinderGeometry(0.045, 0.045, 0.02, 14);
+  drain.translate(tubX, tubY + 0.066, tubZ);
+  out.push(tinted(drain, "#9aa0a8"));
+  // the rim, proud of the shell by a centimetre all round
+  bx(out, tubW + 0.02, 0.055, 0.1, tubX, tubTop - 0.02, tubZ - tubD / 2 + 0.05, p.tile);
+  bx(out, tubW + 0.02, 0.055, 0.1, tubX, tubTop - 0.02, tubZ + tubD / 2 - 0.05, p.tile);
+  bx(out, 0.1, 0.055, tubD - 0.1, tubX - tubW / 2 + 0.04, tubTop - 0.02, tubZ, p.tile);
+  bx(out, 0.1, 0.055, tubD - 0.1, tubX + tubW / 2 - 0.04, tubTop - 0.02, tubZ, p.tile);
+  // the tap stands on the rim at the far end
+  bx(out, 0.09, 0.24, 0.09, tubX + tubW / 2 - 0.2, tubTop + 0.09, tubZ, "#9aa0a8");
+  bx(out, 0.2, 0.05, 0.06, tubX + tubW / 2 - 0.31, tubTop + 0.2, tubZ, "#9aa0a8");
   // basin on the side wall with a mirror over it
   const basinSide = doorX !== 0 ? doorX : v.basinSide;
   const sx = basinSide * (hw - 0.35);
@@ -557,7 +628,19 @@ function bathKit({ out, emis, p, v, hw, hd, doorLocal }: KitArgs) {
   // mirror with a frame and a light bar over the vanity, lifted clear of the
   // worktop: sitting on the stone it read as a mirror leaning on the counter
   bx(out, 0.05, 0.86, 0.8, sx + basinSide * 0.18, 1.95, 0.2, "#2f2c29");
-  bx(out, 0.02, 0.76, 0.7, sx + basinSide * 0.155, 1.95, 0.2, "#94a7b0");
+  // the glass is its own mesh, not a coloured panel: it reflects the room it
+  // hangs in (lib/mirror.ts bakes the room into it when the walk arrives)
+  if (mirrors) {
+    const g = new THREE.PlaneGeometry(0.7, 0.76);
+    g.rotateY((-basinSide * Math.PI) / 2);
+    const mx = sx + basinSide * 0.15;
+    g.translate(mx, 1.95, 0.2);
+    mirrors.push({
+      geo: g,
+      pos: new THREE.Vector3(mx, 1.95, 0.2),
+      normal: new THREE.Vector3(-basinSide, 0, 0),
+    });
+  }
   bx(out, 0.09, 0.05, 0.56, sx + basinSide * 0.16, 2.44, 0.2, "#cfd6d9");
   // wc
   bx(out, 0.42, 0.4, 0.55, -basinSide * (hw - 0.45), 0.62, -hd + 1.5, "#e8e6e1");
@@ -744,6 +827,7 @@ export function buildApartment(plan: Plan, index: number, lowPower: boolean): TH
   const solid: GeoBag = [];
   const emis: GeoBag = [];
   const screens: GeoBag = [];
+  const mirrors: MirrorSpec[] = [];
   const p = paletteFor(index);
   const v = variantFor(index);
 
@@ -763,6 +847,7 @@ export function buildApartment(plan: Plan, index: number, lowPower: boolean): TH
     const kitSolid: GeoBag = [];
     const kitEmis: GeoBag = [];
     const kitScreens: GeoBag = [];
+    const kitMirrors: MirrorSpec[] = [];
     const rot = rotationFor(face);
     const doorDir: Record<string, { x: number; z: number }> = {
       front: { x: 0, z: 1 },
@@ -786,6 +871,7 @@ export function buildApartment(plan: Plan, index: number, lowPower: boolean): TH
       out: kitSolid,
       emis: kitEmis,
       screens: kitScreens,
+      mirrors: kitMirrors,
       p,
       v,
       hw: swap ? hd : hw,
@@ -800,6 +886,12 @@ export function buildApartment(plan: Plan, index: number, lowPower: boolean): TH
     for (const g of kitSolid) g.applyMatrix4(m);
     for (const g of kitEmis) g.applyMatrix4(m);
     for (const g of kitScreens) g.applyMatrix4(m);
+    for (const spec of kitMirrors) {
+      spec.geo.applyMatrix4(m);
+      spec.pos.applyMatrix4(m);
+      spec.normal.transformDirection(m);
+      mirrors.push(spec);
+    }
     solid.push(...kitSolid);
     emis.push(...kitEmis);
     screens.push(...kitScreens);
@@ -881,6 +973,19 @@ export function buildApartment(plan: Plan, index: number, lowPower: boolean): TH
     );
     screenMesh.castShadow = false;
     group.add(screenMesh);
+  }
+
+  if (mirrors.length) {
+    // one mesh per mirror, sharing one reflective material: the capture is
+    // taken per level, so every mirror on the level shows the same room
+    const mat = mirrorMaterial();
+    group.userData.mirrors = mirrors.map((spec) => {
+      const mesh = new THREE.Mesh(spec.geo, mat);
+      mesh.castShadow = false;
+      mesh.receiveShadow = false;
+      group.add(mesh);
+      return { mesh, pos: spec.pos.clone(), normal: spec.normal.clone() };
+    });
   }
 
   return group;

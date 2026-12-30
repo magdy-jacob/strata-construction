@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { buildFromProgress, walkStore, PORTAL_FLOOR } from "./store";
 import { buildApartment } from "./apartment";
+import { bakeMirror } from "./mirror";
 import { planFor, type Plan, type Rect } from "./plans";
 import { premiumCamera } from "./premium";
 
@@ -710,7 +711,9 @@ function makeCars() {
 
 /* ------------------------------ floor fit-out ---------------------------- */
 
-function makeBuilding(lowPower: boolean) {
+type MirrorRef = { mesh: THREE.Mesh; pos: THREE.Vector3; normal: THREE.Vector3 };
+
+function makeBuilding(lowPower: boolean, scene: THREE.Scene, renderer: THREE.WebGLRenderer) {
   const group = new THREE.Group();
 
   const concrete = mat({ color: "#9a958c", roughness: 0.9, metalness: 0.05, envMapIntensity: 0.6 });
@@ -740,6 +743,11 @@ function makeBuilding(lowPower: boolean) {
   const floors: THREE.Group[] = [];
   const frontFacades: THREE.Group[] = [];
   const backFacades: THREE.Group[] = [];
+  // the bathroom mirror on each level, and the levels whose mirror already
+  // carries a capture
+  const mirrorsByFloor: MirrorRef[][] = [];
+  const baked = new Set<number>();
+  let pendingMirror: number | null = null;
 
   const addFacade = (
     floor: THREE.Group,
@@ -894,7 +902,9 @@ function makeBuilding(lowPower: boolean) {
 
     // every level is fitted to the same standard; the palette and the
     // furniture change from one level to the next
-    floor.add(buildApartment(planFor(i), i, lowPower));
+    const flat = buildApartment(planFor(i), i, lowPower);
+    floor.add(flat);
+    mirrorsByFloor[i] = (flat.userData.mirrors as MirrorRef[] | undefined) ?? [];
 
     floors.push(floor);
     group.add(floor);
@@ -990,6 +1000,7 @@ function makeBuilding(lowPower: boolean) {
     if (clamped === walkFloor) return;
     walkFloor = clamped;
     keys = keysFor(planFor(clamped), clamped);
+    pendingMirror = clamped;
     frontFacades.forEach((g, i) => {
       g.visible = i !== clamped;
     });
@@ -998,12 +1009,40 @@ function makeBuilding(lowPower: boolean) {
     });
     lights.position.y = clamped * FLOOR_H;
   };
+  // A bathroom mirror is captured once, on the frame after the walk arrives on
+  // its level. It has to wait for the frame: the level is still climbing into
+  // place when setWalkFloor runs, and a capture of a level mid-air is a capture
+  // of nothing.
+  const flushMirror = () => {
+    if (pendingMirror === null) return;
+    const i = pendingMirror;
+    pendingMirror = null;
+    if (baked.has(i)) return;
+    const list = mirrorsByFloor[i];
+    if (!list || !list.length) return;
+    baked.add(i);
+    const floor = floors[i];
+    const wasVisible = floor ? floor.visible : false;
+    if (floor) floor.visible = true;
+    group.updateMatrixWorld(true);
+    const pos = new THREE.Vector3();
+    list[0].mesh.getWorldPosition(pos);
+    // probe a little way out into the room instead of exactly on the glass:
+    // the mirror's own frame and the vanity are within a centimetre of the
+    // surface, and a capture taken there is a capture of the frame
+    const normal = list[0].normal.clone().normalize();
+    pos.addScaledVector(normal, 0.8);
+    bakeMirror(renderer, scene, pos, mirrorsByFloor.flat().map((r) => r.mesh));
+    if (floor) floor.visible = wasVisible;
+  };
+
   setWalkFloor(walkStore.floor);
 
   return {
     group,
     setBuild,
     setWalkFloor,
+    flushMirror,
     cameraAt: (p: number, outPos: THREE.Vector3, outLook: THREE.Vector3) =>
       sample(keys, p, outPos, outLook),
     glass,
@@ -2136,7 +2175,7 @@ export function createWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, l
   const cars = makeCars();
   scene.add(cars.group);
 
-  const building = makeBuilding(lowPower);
+  const building = makeBuilding(lowPower, scene, renderer);
   scene.add(building.group);
 
   const crane = makeCrane();
@@ -2159,6 +2198,7 @@ export function createWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer, l
   const update = (p: number, time: number) => {
     const build = buildFromProgress(p);
     building.setBuild(build);
+    building.flushMirror();
     crane.update(build, time);
     cars.update(time);
 

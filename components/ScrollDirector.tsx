@@ -5,6 +5,7 @@ import Lenis from "lenis";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { scrollStore } from "@/lib/store";
+import { loadStore, subscribeLoad } from "@/lib/loadstore";
 
 export default function ScrollDirector() {
   useEffect(() => {
@@ -90,7 +91,9 @@ export default function ScrollDirector() {
         );
       });
 
-      const tl = gsap.timeline({ delay: 0.25 });
+      // the hero's entrance waits for the preloader: played underneath it, the
+      // first thing the visitor saw was the end of an animation they never got
+      const tl = gsap.timeline({ paused: true, delay: 0.15 });
       tl.fromTo(
         "[data-hero-line]",
         { yPercent: 200 },
@@ -103,6 +106,15 @@ export default function ScrollDirector() {
           0.35
         )
         .fromTo("[data-nav]", { opacity: 0, y: -14 }, { opacity: 1, y: 0, duration: 0.8, ease: "power2.out" }, 0.1);
+
+      if (loadStore.revealed) tl.play();
+      else {
+        const off = subscribeLoad(() => {
+          if (!loadStore.revealed) return;
+          off();
+          tl.play();
+        });
+      }
     });
 
     return () => {
