@@ -39,6 +39,57 @@ function bx(
   out.push(tinted(g, color));
 }
 
+// A box with its edges rolled off, so bedding and cushions do not read as
+// crates. Same rounding as the premium room's furniture, but it goes into the
+// merged geometry bag instead of being a mesh of its own.
+function soft(
+  out: GeoBag,
+  w: number,
+  h: number,
+  d: number,
+  x: number,
+  y: number,
+  z: number,
+  color: string,
+  r = 0.06,
+  tilt: { x?: number; y?: number; z?: number } = {}
+) {
+  const g = new THREE.BoxGeometry(w, h, d, 3, 3, 3);
+  const pos = g.getAttribute("position");
+  const v = new THREE.Vector3();
+  const half = new THREE.Vector3(Math.max(0, w / 2 - r), Math.max(0, h / 2 - r), Math.max(0, d / 2 - r));
+  for (let i = 0; i < pos.count; i++) {
+    v.fromBufferAttribute(pos, i);
+    const cx2 = Math.max(-half.x, Math.min(half.x, v.x));
+    const cy2 = Math.max(-half.y, Math.min(half.y, v.y));
+    const cz2 = Math.max(-half.z, Math.min(half.z, v.z));
+    const dx = v.x - cx2;
+    const dy = v.y - cy2;
+    const dz = v.z - cz2;
+    const len = Math.hypot(dx, dy, dz);
+    if (len > 0.0001) {
+      const k = r / len;
+      v.set(cx2 + dx * k, cy2 + dy * k, cz2 + dz * k);
+    }
+    pos.setXYZ(i, v.x, v.y, v.z);
+  }
+  g.computeVertexNormals();
+  if (tilt.z) g.rotateZ(tilt.z);
+  if (tilt.x) g.rotateX(tilt.x);
+  if (tilt.y) g.rotateY(tilt.y);
+  g.translate(x, y, z);
+  out.push(tinted(g, color));
+}
+
+// a roll of fabric: the turned-down edge of a duvet, the fold of a throw
+function roll(out: GeoBag, radius: number, len: number, x: number, y: number, z: number, color: string, alongX = true) {
+  const g = new THREE.CylinderGeometry(radius, radius, len, 14, 1);
+  if (alongX) g.rotateZ(Math.PI / 2);
+  else g.rotateX(Math.PI / 2);
+  g.translate(x, y, z);
+  out.push(tinted(g, color));
+}
+
 /* ------------------------------- palettes -------------------------------- */
 
 type Palette = {
@@ -281,38 +332,64 @@ function bedroomKit({ out, p, v, hw, hd, doorLocal }: KitArgs) {
   const floorY = 0.44;
   const head = cz - bedD / 2;
 
-  // A bed is read from the doorway, so its profile is what sells it: a plinth
-  // in shadow, a frame, a mattress with the duvet over it, a turned-down top
-  // edge, pillows against the headboard and a throw across the foot. The old
-  // version was four boxes and looked like a stack of crates.
-  bx(out, bedW - 0.16, 0.14, bedD - 0.34, bedX, floorY + 0.07, cz, p.woodDark);
-  bx(out, bedW, 0.18, bedD - 0.16, bedX, floorY + 0.23, cz, p.wood);
-  bx(out, bedW - 0.06, 0.22, bedD - 0.3, bedX, floorY + 0.43, cz, p.linen);
-  // the duvet starts below the pillows and runs to the foot, overhanging the
-  // sides and the end
-  const duvetD = bedD - 0.62;
-  bx(out, bedW + 0.12, 0.15, duvetD, bedX, floorY + 0.62, head + 0.5 + duvetD / 2, "#efe8db");
-  // the top edge turned down over the duvet, so the bed reads as made
-  bx(out, bedW + 0.14, 0.06, 0.3, bedX, floorY + 0.7, head + 0.62, "#f6f1e6");
-  // a folded throw across the foot
-  bx(out, bedW + 0.16, 0.07, 0.6, bedX, floorY + 0.71, cz + bedD / 2 - 0.42, p.accent);
-  // pillows: two, stacked and stepped back, leaning on the headboard
+  // A bed read as a stack of slabs because every part of it was a hard box.
+  // Bedding is soft: the pillows are rounded and sit at an angle against the
+  // headboard, the duvet is one surface with a rolled turn-down edge, and the
+  // throw folds over the foot with a roll of its own.
+  const duvetCol = "#efe8db";
+  const sheetCol = "#f6f1e6";
+  soft(out, bedW - 0.16, 0.13, bedD - 0.34, bedX, floorY + 0.07, cz, p.woodDark, 0.02);
+  soft(out, bedW, 0.17, bedD - 0.16, bedX, floorY + 0.22, cz, p.wood, 0.03);
+  soft(out, bedW - 0.04, 0.24, bedD - 0.26, bedX, floorY + 0.42, cz, p.linen, 0.09);
+  // the duvet: one continuous surface from below the pillows to the foot,
+  // hanging a little over both sides and the end
+  const duvetD = bedD - 0.58;
+  const duvetZ = head + 0.46 + duvetD / 2;
+  soft(out, bedW + 0.14, 0.17, duvetD, bedX, floorY + 0.62, duvetZ, duvetCol, 0.075);
+  // the top edge turned down over the duvet: a roll, not a lip
+  roll(out, 0.055, bedW + 0.1, bedX, floorY + 0.7, head + 0.5, sheetCol);
+  soft(out, bedW + 0.1, 0.05, 0.26, bedX, floorY + 0.73, head + 0.62, sheetCol, 0.02);
+  // a throw folded over the foot, with the fold rolled
+  // a wool throw in the palette's runner tone, folded over the foot: the accent
+  // colour was so saturated that the throw read as a plastic sheet
+  soft(out, bedW + 0.16, 0.07, 0.5, bedX, floorY + 0.7, cz + bedD / 2 - 0.36, p.runner, 0.025);
+  roll(out, 0.028, bedW + 0.14, bedX, floorY + 0.74, cz + bedD / 2 - 0.6, p.runner);
+  // pillows: rounded, squashed, and turned a little off the axis so the bed is
+  // not a plan drawing
   for (const s2 of [-1, 1]) {
-    bx(out, bedW / 2 - 0.14, 0.17, 0.46, bedX + s2 * (bedW / 4), floorY + 0.72, head + 0.36, "#f7f2e8");
-    bx(out, bedW / 2 - 0.18, 0.13, 0.36, bedX + s2 * (bedW / 4), floorY + 0.86, head + 0.26, "#f1ebde");
+    // a pillow is wide and flat with a soft edge, not a bolster: shallow
+    // depth, small corner radius, and only a slight lean back on the headboard
+    soft(out, bedW / 2 - 0.08, 0.19, 0.38, bedX + s2 * (bedW / 4), floorY + 0.71, head + 0.4, sheetCol, 0.065, {
+      x: -0.13,
+      y: s2 * 0.07,
+    });
+    soft(out, bedW / 2 - 0.14, 0.15, 0.3, bedX + s2 * (bedW / 4 + 0.02), floorY + 0.86, head + 0.34, "#f1ebde", 0.055, {
+      x: -0.2,
+      y: s2 * 0.1,
+    });
   }
+  // a small cushion in the middle, so the pillows are a group and not a pair
+  soft(out, 0.44, 0.13, 0.26, bedX, floorY + 0.79, head + 0.6, p.accent, 0.06, { x: -0.18 });
   // upholstered headboard: a panel with two seams and a timber cap rail
-  bx(out, bedW + 0.3, 1.12, 0.1, bedX, floorY + 0.6, head - 0.05, p.sofa);
-  bx(out, 0.02, 1.04, 0.11, bedX - bedW / 4, floorY + 0.6, head - 0.045, p.woodDark);
-  bx(out, 0.02, 1.04, 0.11, bedX + bedW / 4, floorY + 0.6, head - 0.045, p.woodDark);
-  bx(out, bedW + 0.34, 0.06, 0.14, bedX, floorY + 1.19, head - 0.05, p.wood);
-  // bedside tables with a lamp each
+  soft(out, bedW + 0.3, 1.12, 0.12, bedX, floorY + 0.6, head - 0.05, p.sofa, 0.045);
+  bx(out, 0.02, 1.04, 0.13, bedX - bedW / 4, floorY + 0.6, head - 0.045, p.woodDark);
+  bx(out, 0.02, 1.04, 0.13, bedX + bedW / 4, floorY + 0.6, head - 0.045, p.woodDark);
+  bx(out, bedW + 0.34, 0.06, 0.15, bedX, floorY + 1.19, head - 0.05, p.wood);
+  // bedside tables, each with a lamp: a base, a stem and a shade
   for (const s2 of [-1, 1]) {
     const nx = bedX + s2 * (bedW / 2 + 0.34);
-    bx(out, 0.5, 0.44, 0.44, nx, floorY + 0.22, head + 0.3, p.wood);
+    soft(out, 0.5, 0.44, 0.44, nx, floorY + 0.22, head + 0.3, p.wood, 0.02);
     bx(out, 0.54, 0.04, 0.48, nx, floorY + 0.46, head + 0.3, p.stone);
-    bx(out, 0.03, 0.16, 0.14, nx, floorY + 0.34, head + 0.54, p.woodDark);
-    bx(out, 0.16, 0.2, 0.16, nx, floorY + 0.58, head + 0.3, p.linen);
+    bx(out, 0.03, 0.14, 0.12, nx, floorY + 0.34, head + 0.53, p.woodDark);
+    const base = new THREE.CylinderGeometry(0.085, 0.1, 0.03, 16);
+    base.translate(nx, floorY + 0.5, head + 0.3);
+    out.push(tinted(base, "#8f8a80"));
+    const stem = new THREE.CylinderGeometry(0.014, 0.014, 0.26, 10);
+    stem.translate(nx, floorY + 0.64, head + 0.3);
+    out.push(tinted(stem, "#8f8a80"));
+    const shade = new THREE.CylinderGeometry(0.085, 0.125, 0.17, 18, 1, true);
+    shade.translate(nx, floorY + 0.85, head + 0.3);
+    out.push(tinted(shade, p.linen));
   }
   const wardrobeX = doorX !== 0 ? -doorX * (hw - 0.5) : hw - 0.5;
   bx(out, 1.2, 2.0, 0.55, wardrobeX, 1.4, -hd + 1.2, p.wood);

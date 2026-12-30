@@ -413,9 +413,14 @@ function stopsFor(plan: Plan): Stop[] {
       // the bed is the subject and it is a low object: at a level aim the frame
       // went over it to the open side and left the bed cut off at the bottom.
       // Aim at the bed itself and stand back off the door line.
-      const bed = towards(r, face, 0.5);
-      stops.push({ pos: beside(room, 0.45, sideSign * 0.45), look: bed, aim: 0.6, of: "bedroom:door" });
-      stops.push({ pos: beside(room, Math.min(1.1, deepest), sideSign * 0.2), look: bed, aim: 0.55, of: "bedroom:wide" });
+      // aim between the bed and the room's middle, at 1.5 m: at the bed itself
+      // the frame was all bedding, and at a level aim it went over the bed to
+      // the open side. This keeps the bed in the lower half and the room above it
+      const bed = towards(r, face, 0.3);
+      // stand at the door, not inside the room: he wants the room to read with
+      // the bed in it, and a bedroom is only a few metres across
+      stops.push({ pos: beside(room, 0.22, sideSign * 0.5), look: bed, aim: 0.3, of: "bedroom:door" });
+      stops.push({ pos: beside(room, Math.min(0.95, deepest), sideSign * 0.18), look: bed, aim: 0.34, of: "bedroom:wide" });
       return;
     }
 
