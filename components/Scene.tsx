@@ -39,6 +39,39 @@ export default function Scene() {
     // ?info=1 exposes the draw-call and triangle counts so the cost of the
     // twenty floors can be measured instead of guessed at
     if (params.has("info")) (window as unknown as { __info: THREE.WebGLInfo }).__info = renderer.info;
+    if (params.has("dbg")) {
+      const w = window as unknown as { __path: (floor: number) => unknown };
+      (window as unknown as { __ray: () => unknown }).__ray = () => {
+        const rc = new THREE.Raycaster();
+        rc.set(camera.position, camera.getWorldDirection(new THREE.Vector3()));
+        const hits = rc.intersectObjects(scene.children, true);
+        return hits.slice(0, 3).map((h) => ({
+          d: +h.distance.toFixed(2),
+          type: h.object.type,
+          geo: (h.object as THREE.Mesh).geometry?.type,
+          col: (h.object as THREE.Mesh).material && ((h.object as THREE.Mesh).material as THREE.MeshStandardMaterial).color
+            ? (h.object as THREE.Mesh).material && ((h.object as THREE.Mesh).material as THREE.MeshStandardMaterial).color.getHexString()
+            : null,
+          pos: h.point.toArray().map((v) => +v.toFixed(2)),
+        }));
+      };
+      (window as unknown as { __cam: () => unknown }).__cam = () => ({
+        p: scrollStore.value,
+        target: scrollStore.target,
+        floor: walkStore.floor,
+        pos: camera.position.toArray(),
+        look: [camLook.x, camLook.y, camLook.z],
+        fov: camera.fov,
+      });
+      w.__path = (floor: number) => {
+        const plan = planFor(floor);
+        return {
+          keys: world.debugKeys(floor),
+          rooms: plan.rooms.map((r) => ({ ...r.rect, door: r.door, kind: r.kind })),
+          hall: plan.hall,
+        };
+      };
+    }
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color("#08080a");
