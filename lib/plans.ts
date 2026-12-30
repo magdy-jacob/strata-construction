@@ -409,6 +409,19 @@ function stopsFor(plan: Plan): Stop[] {
       return;
     }
 
+    if (room.kind === "kitchen") {
+      // the kitchen was shot from inside the room, close and low, so the frame
+      // was wall cabinets and ceiling with the worktop cut at the bottom edge.
+      // Stand in the doorway at eye level and aim across the run towards the
+      // glazed end, so the run, the worktop and the window read together.
+      // aim at the middle of the room, not at the glazed end: on the walked
+      // floor the facade is open, so aiming at the window puts the city and the
+      // island in the frame instead of the kitchen
+      stops.push({ pos: beside(room, 0.5, sideSign * 0.35), look: mid, aim: EYE_H - 1.45, of: "kitchen:door" });
+      stops.push({ pos: beside(room, Math.min(1.0, deepest), sideSign * 0.2), look: mid, aim: EYE_H - 1.4, of: "kitchen:wide" });
+      return;
+    }
+
     stops.push({
       pos: beside(room, 0.35 + nudge * 0.3, sideSign * 0.5),
       look: mid,

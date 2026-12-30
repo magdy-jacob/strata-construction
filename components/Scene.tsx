@@ -141,11 +141,15 @@ export default function Scene() {
     composer.setPixelRatio(Math.min(window.devicePixelRatio, isMobile ? 1.4 : 1.8));
     composer.setSize(host.clientWidth, host.clientHeight);
     composer.addPass(new RenderPass(scene, camera));
+    // the bloom was lifting every lit surface in a small room: at 0.34 with a
+    // 0.85 threshold the ceiling panels and the glazing bled over the walls and
+    // the joinery lost its tone. Lower strength, higher threshold: the windows
+    // still glow, the room keeps its contrast.
     const bloom = new UnrealBloomPass(
       new THREE.Vector2(host.clientWidth, host.clientHeight),
-      isMobile ? 0.28 : 0.34,
-      0.55,
-      0.85
+      isMobile ? 0.16 : 0.2,
+      0.5,
+      0.95
     );
     composer.addPass(bloom);
     composer.addPass(new OutputPass());

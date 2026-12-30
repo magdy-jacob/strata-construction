@@ -739,7 +739,7 @@ export function buildApartment(plan: Plan, index: number, lowPower: boolean): TH
     new THREE.MeshStandardMaterial({
       color: "#ffe8c8",
       emissive: new THREE.Color("#ffd6a2"),
-      emissiveIntensity: lowPower ? 1.1 : 1.5,
+      emissiveIntensity: lowPower ? 0.55 : 0.8,
       side: THREE.DoubleSide,
       roughness: 0.5,
     })
