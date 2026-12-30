@@ -968,16 +968,16 @@ function makeBuilding(lowPower: boolean) {
   if (!lowPower) {
     // the room rig was bright enough to clip a small room to white: the
     // kitchen and the bathroom both lost their joinery in the glare
-    const livingLight = new THREE.PointLight(0xffe0bb, 12, 16, 2);
+    const livingLight = new THREE.PointLight(0xffe0bb, 8, 16, 2);
     livingLight.position.set(-3.2, FLOOR_H - 0.6, -2.4);
     lights.add(livingLight);
-    const hallLight = new THREE.PointLight(0xffe6c8, 9, 14, 2);
+    const hallLight = new THREE.PointLight(0xffe6c8, 6, 14, 2);
     hallLight.position.set(0, FLOOR_H - 0.6, 2.8);
     lights.add(hallLight);
-    const kitchenLight = new THREE.PointLight(0xffe8cc, 6.5, 12, 2);
+    const kitchenLight = new THREE.PointLight(0xffe8cc, 4.5, 12, 2);
     kitchenLight.position.set(3.9, FLOOR_H - 0.5, -3.2);
     lights.add(kitchenLight);
-    const frontLight = new THREE.PointLight(0xffe6c8, 5, 12, 2);
+    const frontLight = new THREE.PointLight(0xffe6c8, 3.5, 12, 2);
     frontLight.position.set(4.0, FLOOR_H - 0.5, 3.2);
     lights.add(frontLight);
   }

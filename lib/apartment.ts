@@ -90,6 +90,18 @@ const PALETTES: Palette[] = [
   },
 ];
 
+// the cabinet fronts and the worktop were the whitest surfaces in the flat, so
+// under the room light they went to the same cream as the walls and the joinery
+// stopped reading. Take the fronts and the stone down, and leave the walls, so
+// the two separate instead of merging.
+const dim = (hex: string, k: number) => "#" + new THREE.Color(hex).multiplyScalar(k).getHexString();
+PALETTES.forEach((pal) => {
+  pal.fronts = dim(pal.fronts, 0.84);
+  pal.stone = dim(pal.stone, 0.88);
+  pal.linen = dim(pal.linen, 0.94);
+  pal.tile = dim(pal.tile, 0.9);
+});
+
 const paletteFor = (index: number) => PALETTES[index % PALETTES.length];
 
 function variantFor(index: number) {

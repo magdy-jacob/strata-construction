@@ -417,8 +417,21 @@ function stopsFor(plan: Plan): Stop[] {
       // aim at the middle of the room, not at the glazed end: on the walked
       // floor the facade is open, so aiming at the window puts the city and the
       // island in the frame instead of the kitchen
-      stops.push({ pos: beside(room, 0.5, sideSign * 0.35), look: mid, aim: EYE_H - 1.45, of: "kitchen:door" });
-      stops.push({ pos: beside(room, Math.min(1.0, deepest), sideSign * 0.2), look: mid, aim: EYE_H - 1.4, of: "kitchen:wide" });
+      // from the doorway the counter fills the frame. Shoot it from the two
+      // corners of the door wall instead, looking diagonally along the run: the
+      // run, the worktop edge and the far wall all read, and the room has depth
+      stops.push({
+        pos: corner(r, room.door, 0.92, 0.7),
+        look: towards(r, face, 0.45),
+        aim: EYE_H - 1.45,
+        of: "kitchen:door",
+      });
+      stops.push({
+        pos: corner(r, room.door, 0.1, 0.7),
+        look: towards(r, face, 0.4),
+        aim: EYE_H - 1.4,
+        of: "kitchen:wide",
+      });
       return;
     }
 
