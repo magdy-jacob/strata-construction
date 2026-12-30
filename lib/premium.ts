@@ -387,6 +387,38 @@ export function buildPremiumLiving(room: Room, wallColor: string, detailed = tru
   smallPot.position.set(tableX + 0.02, floorY + 0.54, tableZ + 0.25);
   g.add(smallPot);
 
+  // a warm pool of light on the table top, painted rather than lit: a small
+  // additive card under the candle so the table reads as the lit centre of the
+  // room. A real light here would be a twenty-first light on this floor.
+  {
+    const c = document.createElement("canvas");
+    c.width = 128;
+    c.height = 128;
+    const ctx = c.getContext("2d");
+    if (ctx) {
+      const grad = ctx.createRadialGradient(64, 64, 4, 64, 64, 62);
+      grad.addColorStop(0, "rgba(255,214,166,0.85)");
+      grad.addColorStop(0.45, "rgba(255,190,132,0.35)");
+      grad.addColorStop(1, "rgba(255,180,120,0)");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 128, 128);
+    }
+    const tex = new THREE.CanvasTexture(c);
+    const glow = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.8, 1.15),
+      new THREE.MeshBasicMaterial({
+        map: tex,
+        transparent: true,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        opacity: 0.5,
+      })
+    );
+    glow.rotation.x = -Math.PI / 2;
+    glow.position.set(tableX, floorY + 0.478, tableZ);
+    g.add(glow);
+  }
+
   // ------------------------------------------------------------------ plant
   // crossed leaf cards with an alpha cutout, fanned out of the pot
   const leafTex = leafTexture();

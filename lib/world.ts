@@ -1932,7 +1932,26 @@ function clearWalls(keys: Key[], plan: Plan): Key[] {
     const x = pos[0];
     const z = pos[2];
     const r = rects.find((rr) => x >= rr.rect.x0 && x <= rr.rect.x1 && z >= rr.rect.z0 && z <= rr.rect.z1);
-    if (!r || atDoor(r, x, z)) return look;
+    // only a point that is actually in the opening keeps its aim. Exempting a
+    // whole band inside the door left small rooms - the bathroom - looking at
+    // their own wall through the middle of the move.
+    const crossing = (rr: { rect: Rect; door?: string }): boolean => {
+      if (!rr.door) return false;
+      const { x0, x1, z0, z1 } = rr.rect;
+      const midX = (x0 + x1) / 2;
+      const midZ = (z0 + z1) / 2;
+      switch (rr.door) {
+        case "front":
+          return Math.abs(z - z1) < 0.35 && Math.abs(x - midX) < 0.4;
+        case "back":
+          return Math.abs(z - z0) < 0.35 && Math.abs(x - midX) < 0.4;
+        case "left":
+          return Math.abs(x - x0) < 0.35 && Math.abs(z - midZ) < 0.4;
+        default:
+          return Math.abs(x - x1) < 0.35 && Math.abs(z - midZ) < 0.4;
+      }
+    };
+    if (!r || crossing(r)) return look;
     const { x0, x1, z0, z1 } = r.rect;
     let dx = look[0] - x;
     let dz = look[2] - z;
@@ -1956,7 +1975,11 @@ function clearWalls(keys: Key[], plan: Plan): Key[] {
       (doorSide === "back" && wall === "z0" && Math.abs(ex - midX) < 0.7) ||
       (doorSide === "left" && wall === "x0" && Math.abs(ez - midZ) < 0.7) ||
       (doorSide === "right" && wall === "x1" && Math.abs(ez - midZ) < 0.7);
-    if (throughDoor) return look;
+    // a ray that leaves through the opening is the camera walking out, and it
+    // keeps its aim - but only while it is in the opening. Deeper inside the
+    // room the same ray lands on the door itself, which is a closed white leaf
+    // and reads as a blank wall, so turn it to the middle of the room.
+    if (throughDoor && t < 0.45) return look;
     return [midX, look[1], midZ];
   };
 
