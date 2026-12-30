@@ -55,10 +55,16 @@ function soft(
   r = 0.06,
   tilt: { x?: number; y?: number; z?: number } = {}
 ) {
+  // The rounding cannot be as deep as the shape is thick. At r close to half
+  // the smallest dimension the two rounded edges meet and the flat faces
+  // collapse into degenerate triangles, which show up as a dashed line of
+  // z-fighting along the edge - exactly what a 5 cm panel rounded at 2 cm was
+  // doing on the side of the bed.
+  const rr = Math.min(r, Math.min(w, h, d) * 0.45);
   const g = new THREE.BoxGeometry(w, h, d, 3, 3, 3);
   const pos = g.getAttribute("position");
   const v = new THREE.Vector3();
-  const half = new THREE.Vector3(Math.max(0, w / 2 - r), Math.max(0, h / 2 - r), Math.max(0, d / 2 - r));
+  const half = new THREE.Vector3(Math.max(0, w / 2 - rr), Math.max(0, h / 2 - rr), Math.max(0, d / 2 - rr));
   for (let i = 0; i < pos.count; i++) {
     v.fromBufferAttribute(pos, i);
     const cx2 = Math.max(-half.x, Math.min(half.x, v.x));
@@ -69,7 +75,7 @@ function soft(
     const dz = v.z - cz2;
     const len = Math.hypot(dx, dy, dz);
     if (len > 0.0001) {
-      const k = r / len;
+      const k = rr / len;
       v.set(cx2 + dx * k, cy2 + dy * k, cz2 + dz * k);
     }
     pos.setXYZ(i, v.x, v.y, v.z);
@@ -382,11 +388,11 @@ function bedroomKit({ out, p, v, hw, hd, doorLocal }: KitArgs) {
   // edge is not a cut line, and the drop has a fold of its own
   for (const s2 of [-1, 1]) {
     const ex = bedX + s2 * (duvetW / 2 + 0.012);
-    soft(out, 0.05, 0.36, duvetD - 0.02, ex, duvetTop - 0.21, duvetZ, duvetCol, 0.02, { z: s2 * 0.06 });
-    soft(out, 0.026, 0.3, 0.14, ex + s2 * 0.022, duvetTop - 0.24, duvetZ - duvetD * 0.2, "#e6ddcc", 0.012, { z: s2 * 0.06 });
-    soft(out, 0.026, 0.26, 0.12, ex + s2 * 0.02, duvetTop - 0.22, duvetZ + duvetD * 0.24, "#e6ddcc", 0.012, { z: s2 * 0.06 });
+    soft(out, 0.05, 0.4, duvetD - 0.02, ex, duvetTop - 0.195, duvetZ, duvetCol, 0.012, { z: s2 * 0.06 });
+    soft(out, 0.026, 0.3, 0.14, ex + s2 * 0.034, duvetTop - 0.24, duvetZ - duvetD * 0.2, "#e6ddcc", 0.008, { z: s2 * 0.06 });
+    soft(out, 0.026, 0.26, 0.12, ex + s2 * 0.032, duvetTop - 0.22, duvetZ + duvetD * 0.24, "#e6ddcc", 0.008, { z: s2 * 0.06 });
   }
-  soft(out, duvetW + 0.02, 0.34, 0.05, bedX, duvetTop - 0.2, duvetZ + duvetD / 2 + 0.014, duvetCol, 0.02, { x: -0.05 });
+  soft(out, duvetW + 0.02, 0.4, 0.05, bedX, duvetTop - 0.195, duvetZ + duvetD / 2 + 0.014, duvetCol, 0.02, { x: -0.05 });
   soft(out, duvetW * 0.42, 0.3, 0.026, bedX - duvetW * 0.17, duvetTop - 0.22, duvetZ + duvetD / 2 + 0.032, "#e6ddcc", 0.012, { x: -0.05 });
   // the top edge turned down over the duvet: a roll, not a lip
   roll(out, 0.055, bedW + 0.1, bedX, floorY + 0.7, head + 0.5, sheetCol);
@@ -610,7 +616,9 @@ function bathKit({ out, emis, mirrors, p, v, hw, hd, doorLocal }: KitArgs) {
   const sx = basinSide * (hw - 0.35);
   // a proper vanity instead of a slab on a crate: plinth, carcass with two
   // door fronts and bar handles, a stone top, and a vessel basin with a tap
-  const front = sx - basinSide * 0.26;
+  // 5 mm proud of the carcass: flush on its face the door's back panel and the
+  // carcass front were coplanar and the pair flickered
+  const front = sx - basinSide * 0.265;
   bx(out, 0.5, 0.1, 0.9, sx, 0.5, 0.2, "#3f3a34");
   bx(out, 0.5, 0.66, 0.9, sx, 0.88, 0.2, p.wood);
   for (const dz of [-0.23, 0.23]) {
