@@ -1749,17 +1749,19 @@ function keysFor(plan: Plan, floor: number): Key[] {
     // the camera walks out into the hall and in again. Without this the frame
     // goes blank for a beat as the lens passes through masonry.
     const prev = stops[i - 1];
-    const roomToRoom = !prev.of.includes("exit") && !stop.of.includes("exit");
+    const roomAt = (pt: [number, number]) =>
+      plan.rooms.find(
+        (r) => pt[0] >= r.rect.x0 && pt[0] <= r.rect.x1 && pt[1] >= r.rect.z0 && pt[1] <= r.rect.z1
+      );
+    const a = roomAt(prev.pos);
+    const b = roomAt(stop.pos);
+    // Only cross the hall when the two stops are in DIFFERENT rooms. Two stops
+    // inside the same room used to take the hall route as well, so the camera
+    // walked out of the room and straight back in between every pair of its own
+    // shots: the walk went round and returned to the same place, and a small
+    // scroll moved it nowhere. That was the "very hard to move the camera".
+    const roomToRoom = !!a && !!b && a !== b;
     if (roomToRoom) {
-      const roomAt = (pt: [number, number]) =>
-        plan.rooms.find(
-          (r) => pt[0] >= r.rect.x0 && pt[0] <= r.rect.x1 && pt[1] >= r.rect.z0 && pt[1] <= r.rect.z1
-        );
-      // leave by the door of the room we are in, cross the hall, and come in
-      // by the door of the next one: a straight line between two rooms goes
-      // through the wall they share
-      const a = roomAt(prev.pos);
-      const b = roomAt(stop.pos);
       // the opening is cut in the middle of the door wall, so the crossing has
       // to happen on the room's centre line. Aiming it at the stop's own
       // position put the camera half a metre off the opening, inside the wall.
@@ -1806,7 +1808,17 @@ function keysFor(plan: Plan, floor: number): Key[] {
       cursor += move * unit * 0.15;
       keys.push({ p: cursor, pos: [outOut[0], y, outOut[1]], look: [hx, y - 0.15, hz] });
       cursor += move * unit * 0.2;
-      keys.push({ p: cursor, pos: [hx, y, hz], look: [inOut[0], y - 0.15, inOut[1]] });
+      // at the middle of the hall look down its length, not at the next door:
+      // aiming at the door swings the lens past the corner between the two
+      // rooms and the frame is half wall, which is the crowded corridor shot
+      const hallLongX = plan.hall.x1 - plan.hall.x0 >= plan.hall.z1 - plan.hall.z0;
+      const farX = Math.abs(hx - plan.hall.x0) > Math.abs(plan.hall.x1 - hx) ? plan.hall.x0 : plan.hall.x1;
+      const farZ = Math.abs(hz - plan.hall.z0) > Math.abs(plan.hall.z1 - hz) ? plan.hall.z0 : plan.hall.z1;
+      keys.push({
+        p: cursor,
+        pos: [hx, y, hz],
+        look: hallLongX ? [farX, y - 0.15, hz] : [hx, y - 0.15, farZ],
+      });
       cursor += move * unit * 0.15;
       keys.push({ p: cursor, pos: [inOut[0], y, inOut[1]], look: [inIn[0], y - 0.1, inIn[1]] });
       cursor += move * unit * 0.15;
