@@ -48,7 +48,13 @@ const recompute = () => {
   if (pct > loadStore.percent) loadStore.percent = pct;
 
   if (loadStore.revealed) return;
-  if (done.assets >= 1 && done.world >= 1 && done.fonts >= 1 && done.frame >= 1) {
+  if (
+    done.assets >= 1 &&
+    loadStore.filesDone >= loadStore.filesTotal &&
+    done.world >= 1 &&
+    done.fonts >= 1 &&
+    done.frame >= 1
+  ) {
     loadStore.stage = "ready";
     loadStore.percent = 100;
     reveal();
@@ -94,9 +100,12 @@ export const assetTotal = (bytes: number) => {
 
 export const assetBytes = (n: number) => {
   loadStore.bytes += n;
-  if (loadStore.bytesTotal > 0) {
-    done.assets = Math.min(1, loadStore.bytes / loadStore.bytesTotal);
-  }
+  const byBytes = loadStore.bytesTotal > 0 ? loadStore.bytes / loadStore.bytesTotal : 0;
+  // The total only knows the files whose headers have arrived, so bytes alone
+  // read 100% while a dozen files have not even started. The file count caps
+  // it, and stops one byte short of 1 until the last file has landed.
+  const byFiles = (loadStore.filesDone + 0.95) / Math.max(1, loadStore.filesTotal);
+  done.assets = Math.min(1, Math.min(byBytes, byFiles));
   recompute();
 };
 

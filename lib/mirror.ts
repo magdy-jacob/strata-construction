@@ -52,9 +52,17 @@ export function bakeMirror(
   const auto = renderer.shadowMap.autoUpdate;
   renderer.shadowMap.autoUpdate = false;
 
+  // A room lit for a camera at eye height goes very dark in the lower half of
+  // a mirror, which reflects the floor from a metre and a half up. The capture
+  // is taken with the ambient lifted so the mirror carries the room instead of
+  // going black under the horizon; the room itself is untouched.
+  const ambient = scene.environmentIntensity;
+  scene.environmentIntensity = (ambient ?? 1) * 2.6;
+
   camera.position.copy(pos);
   camera.update(renderer, scene);
 
+  scene.environmentIntensity = ambient;
   renderer.shadowMap.autoUpdate = auto;
   hide.forEach((o, i) => {
     o.visible = wasVisible[i];
