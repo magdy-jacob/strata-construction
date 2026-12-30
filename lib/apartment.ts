@@ -264,18 +264,48 @@ function bedroomKit({ out, p, v, hw, hd, doorLocal }: KitArgs) {
   const doorX = Math.abs(doorLocal.x) > Math.abs(doorLocal.z) ? Math.sign(doorLocal.x) : 0;
   const aisle = Math.max(0, Math.min(0.75, hw - bedW / 2 - 0.95));
   const bedX = doorX !== 0 ? -doorX * aisle : 0;
-  const cz = -hd + 1.15;
-  bx(out, bedW, 0.3, 1.95, bedX, 0.54, cz, p.woodDark);
-  bx(out, bedW - 0.1, 0.18, 1.88, bedX, 0.77, cz, p.linen);
-  bx(out, bedW - 0.08, 0.12, 1.1, bedX, 0.87, cz + 0.35, p.accent);
-  bx(out, bedW + 0.1, 0.85, 0.1, bedX, 0.82, cz - 1.05, p.wood);
-  bx(out, 0.52, 0.14, 0.3, bedX - bedW / 2 - 0.28, 0.92, cz - 0.7, p.stone);
-  bx(out, 0.52, 0.14, 0.3, bedX + bedW / 2 + 0.28, 0.92, cz - 0.7, p.stone);
-  bx(out, 0.44, 0.46, 0.4, bedX - bedW / 2 - 0.42, 0.62, cz - 0.95, p.wood);
-  bx(out, 0.44, 0.46, 0.4, bedX + bedW / 2 + 0.42, 0.62, cz - 0.95, p.wood);
+  const cz = -hd + 1.2;
+  const bedD = 2.0;
+  const floorY = 0.44;
+  const head = cz - bedD / 2;
+
+  // A bed is read from the doorway, so its profile is what sells it: a plinth
+  // in shadow, a frame, a mattress with the duvet over it, a turned-down top
+  // edge, pillows against the headboard and a throw across the foot. The old
+  // version was four boxes and looked like a stack of crates.
+  bx(out, bedW - 0.16, 0.14, bedD - 0.34, bedX, floorY + 0.07, cz, p.woodDark);
+  bx(out, bedW, 0.18, bedD - 0.16, bedX, floorY + 0.23, cz, p.wood);
+  bx(out, bedW - 0.06, 0.22, bedD - 0.3, bedX, floorY + 0.43, cz, p.linen);
+  // the duvet starts below the pillows and runs to the foot, overhanging the
+  // sides and the end
+  const duvetD = bedD - 0.62;
+  bx(out, bedW + 0.12, 0.15, duvetD, bedX, floorY + 0.62, head + 0.5 + duvetD / 2, "#efe8db");
+  // the top edge turned down over the duvet, so the bed reads as made
+  bx(out, bedW + 0.14, 0.06, 0.3, bedX, floorY + 0.7, head + 0.62, "#f6f1e6");
+  // a folded throw across the foot
+  bx(out, bedW + 0.16, 0.07, 0.6, bedX, floorY + 0.71, cz + bedD / 2 - 0.42, p.accent);
+  // pillows: two, stacked and stepped back, leaning on the headboard
+  for (const s2 of [-1, 1]) {
+    bx(out, bedW / 2 - 0.14, 0.17, 0.46, bedX + s2 * (bedW / 4), floorY + 0.72, head + 0.36, "#f7f2e8");
+    bx(out, bedW / 2 - 0.18, 0.13, 0.36, bedX + s2 * (bedW / 4), floorY + 0.86, head + 0.26, "#f1ebde");
+  }
+  // upholstered headboard: a panel with two seams and a timber cap rail
+  bx(out, bedW + 0.3, 1.12, 0.1, bedX, floorY + 0.6, head - 0.05, p.sofa);
+  bx(out, 0.02, 1.04, 0.11, bedX - bedW / 4, floorY + 0.6, head - 0.045, p.woodDark);
+  bx(out, 0.02, 1.04, 0.11, bedX + bedW / 4, floorY + 0.6, head - 0.045, p.woodDark);
+  bx(out, bedW + 0.34, 0.06, 0.14, bedX, floorY + 1.19, head - 0.05, p.wood);
+  // bedside tables with a lamp each
+  for (const s2 of [-1, 1]) {
+    const nx = bedX + s2 * (bedW / 2 + 0.34);
+    bx(out, 0.5, 0.44, 0.44, nx, floorY + 0.22, head + 0.3, p.wood);
+    bx(out, 0.54, 0.04, 0.48, nx, floorY + 0.46, head + 0.3, p.stone);
+    bx(out, 0.03, 0.16, 0.14, nx, floorY + 0.34, head + 0.54, p.woodDark);
+    bx(out, 0.16, 0.2, 0.16, nx, floorY + 0.58, head + 0.3, p.linen);
+  }
   const wardrobeX = doorX !== 0 ? -doorX * (hw - 0.5) : hw - 0.5;
   bx(out, 1.2, 2.0, 0.55, wardrobeX, 1.4, -hd + 1.2, p.wood);
   bx(out, 0.03, 1.9, 0.5, wardrobeX, 1.4, -hd + 1.5, p.woodDark);
+  bx(out, 0.03, 1.86, 0.02, wardrobeX, 1.4, -hd + 1.53, p.stone);
   if (v.dresser) {
     bx(out, 1.4, 0.8, 0.5, 0, 0.82, hd - 0.45, p.wood);
     bx(out, 1.44, 0.05, 0.52, 0, 1.24, hd - 0.45, p.stone);
@@ -290,15 +320,33 @@ function kitchenKit({ out, emis, p, v, hw, hd }: KitArgs) {
   const runZ = -hd + 0.36;
   bx(out, runW, 0.82, 0.66, 0, 0.81, runZ, p.stone);
   bx(out, runW + 0.1, 0.06, 0.74, 0, 1.25, runZ + 0.02, p.stone);
-  for (const t of [-0.32, 0, 0.32]) {
-    bx(out, 0.02, 0.74, 0.03, runW * t, 0.8, runZ + 0.32, "#8f887c");
+  // the run read as a plain slab: give it a toe kick in shadow, four door
+  // fronts with shadow gaps between them, and a bar handle on each
+  bx(out, runW - 0.1, 0.09, 0.06, 0, 0.44, runZ + 0.3, "#2b2b2e");
+  const doorW = (runW - 0.06) / 4;
+  for (let d = 0; d < 4; d++) {
+    const dx = -runW / 2 + 0.03 + doorW * (d + 0.5);
+    bx(out, doorW - 0.02, 0.66, 0.03, dx, 0.83, runZ + 0.34, p.fronts);
+    bx(out, doorW - 0.16, 0.02, 0.02, dx, 1.08, runZ + 0.36, "#8f887c");
   }
-  bx(out, runW, 0.02, 0.03, 0, 1.02, runZ + 0.32, "#8f887c");
+  // a stone splashback between the worktop and the wall cabinets
+  bx(out, runW, 0.34, 0.02, 0, 1.45, -hd + 0.04, p.tile);
   bx(out, runW, 0.6, 0.04, 0, 1.58, -hd + 0.08, p.fronts);
   bx(out, runW, 0.62, 0.36, 0, 2.14, -hd + 0.2, p.wood);
   for (const t of [-0.34, 0, 0.34]) {
     bx(out, 0.02, 0.58, 0.03, runW * t, 2.14, -hd + 0.39, p.woodDark);
   }
+  // glazed doors on the wall cabinets, with a shelf line behind the glass
+  for (let d = 0; d < 3; d++) {
+    const dx = (d - 1) * (runW / 3);
+    bx(out, runW / 3 - 0.06, 0.5, 0.02, dx, 2.14, -hd + 0.4, "#b9c6c9");
+    bx(out, runW / 3 - 0.1, 0.02, 0.03, dx, 2.1, -hd + 0.41, p.woodDark);
+  }
+  // tall pantry in the corner, so the run ends on a full-height mass
+  bx(out, 0.62, 2.3, 0.66, -hw + 0.34, 1.58, -hd + 0.35, p.wood);
+  bx(out, 0.6, 1.1, 0.03, -hw + 0.34, 2.0, -hd + 0.68, p.fronts);
+  bx(out, 0.6, 1.1, 0.03, -hw + 0.34, 0.9, -hd + 0.68, p.fronts);
+  bx(out, 0.16, 0.02, 0.03, -hw + 0.5, 1.5, -hd + 0.7, "#8f887c");
   // hob and sink on the run
   bx(out, 0.62, 0.02, 0.5, -runW * 0.22, 1.29, runZ + 0.02, "#1b1e22");
   const sinkX = runW * (v.sinkRight ? 0.26 : -0.4);
@@ -382,9 +430,28 @@ function bathKit({ out, emis, p, v, hw, hd, doorLocal }: KitArgs) {
   // basin on the side wall with a mirror over it
   const basinSide = doorX !== 0 ? doorX : v.basinSide;
   const sx = basinSide * (hw - 0.35);
-  bx(out, 0.5, 0.14, 0.9, sx, 0.9, 0.2, p.stone);
-  bx(out, 0.45, 0.8, 0.85, sx, 0.5, 0.2, p.wood);
-  bx(out, 0.04, 0.9, 0.8, sx + basinSide * 0.28, 1.75, 0.2, "#9fb0b8");
+  // a proper vanity instead of a slab on a crate: plinth, carcass with two
+  // door fronts and bar handles, a stone top, and a vessel basin with a tap
+  const front = sx - basinSide * 0.26;
+  bx(out, 0.5, 0.1, 0.9, sx, 0.5, 0.2, "#3f3a34");
+  bx(out, 0.5, 0.66, 0.9, sx, 0.88, 0.2, p.wood);
+  for (const dz of [-0.23, 0.23]) {
+    bx(out, 0.02, 0.6, 0.42, front, 0.88, 0.2 + dz, p.fronts);
+    bx(out, 0.03, 0.02, 0.16, front - basinSide * 0.02, 1.09, 0.2 + dz, "#8b9098");
+  }
+  bx(out, 0.58, 0.07, 0.98, sx, 1.25, 0.2, p.stone);
+  const bowl = new THREE.CylinderGeometry(0.19, 0.15, 0.15, 20);
+  bowl.translate(sx, 1.36, 0.2);
+  out.push(tinted(bowl, "#f4f2ed"));
+  const bowlIn = new THREE.CylinderGeometry(0.155, 0.135, 0.02, 20);
+  bowlIn.translate(sx, 1.42, 0.2);
+  out.push(tinted(bowlIn, "#cfcac1"));
+  bx(out, 0.05, 0.24, 0.05, sx + basinSide * 0.24, 1.4, 0.2, "#9aa0a8");
+  bx(out, 0.18, 0.04, 0.05, sx + basinSide * 0.15, 1.5, 0.2, "#9aa0a8");
+  // mirror with a frame and a light bar over the vanity
+  bx(out, 0.04, 0.98, 0.86, sx + basinSide * 0.28, 1.8, 0.2, "#2f2c29");
+  bx(out, 0.03, 0.88, 0.76, sx + basinSide * 0.265, 1.8, 0.2, "#a8b8bf");
+  bx(out, 0.06, 0.05, 0.6, sx + basinSide * 0.26, 2.34, 0.2, "#cfd6d9");
   // wc
   bx(out, 0.42, 0.4, 0.55, -basinSide * (hw - 0.45), 0.62, -hd + 1.5, "#e8e6e1");
   bx(out, 0.42, 0.3, 0.2, -basinSide * (hw - 0.45), 0.95, -hd + 1.28, "#e8e6e1");
@@ -623,7 +690,7 @@ export function buildApartment(plan: Plan, index: number, lowPower: boolean): TH
 
   hallFurniture(solid, emis, plan, p, v);
 
-  for (const room of premiumRooms) group.add(buildPremiumLiving(room, p.wall, index === 0));
+  for (const room of premiumRooms) group.add(buildPremiumLiving(room, p.wall, index === 0, lowPower));
 
   // skirting along every interior wall, so no wall reads as a bare panel
   const skirt = (x0: number, z0: number, x1: number, z1: number) => {

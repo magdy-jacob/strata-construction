@@ -7,6 +7,7 @@
 // the whole building now repeats this one apartment.
 
 import * as THREE from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { faceSide, type Room } from "./plans";
 import { blobShadow, fabricMaps, leafTexture, plasterMaps, rugMaps, woodMaps } from "./textures";
 import { assets, type TexSet } from "./assets";
@@ -39,6 +40,47 @@ function mesh(geo: THREE.BufferGeometry, mat: THREE.Material, cast = true, recei
   m.castShadow = cast;
   m.receiveShadow = receive;
   return m;
+}
+
+// The room is built from about a hundred and twenty separate meshes, which is
+// what a room of this detail needs while it is being authored. Twenty of them
+// in one scene is two thousand draw calls a frame, and that is what made the
+// site slow. Merging by material keeps the look and drops the cost: the room
+// becomes one mesh per material, about fifteen, instead of one per part.
+function mergeByMaterial(g: THREE.Group) {
+  g.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(g.matrixWorld).invert();
+  const groups = new Map<THREE.Material, { geos: THREE.BufferGeometry[]; cast: boolean; receive: boolean }>();
+  const parts: THREE.Mesh[] = [];
+  g.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh || Array.isArray(m.material)) return;
+    parts.push(m);
+  });
+  for (const m of parts) {
+    const mat = m.material as THREE.Material;
+    const rel = new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld);
+    const geo = m.geometry.clone().applyMatrix4(rel);
+    // one attribute set per merge: any extra channel would make mergeGeometries
+    // refuse the batch, and none of these parts use one
+    for (const name of Object.keys(geo.attributes)) {
+      if (name !== "position" && name !== "normal" && name !== "uv") geo.deleteAttribute(name);
+    }
+    const entry = groups.get(mat) ?? { geos: [], cast: false, receive: false };
+    entry.geos.push(geo);
+    entry.cast = entry.cast || m.castShadow;
+    entry.receive = entry.receive || m.receiveShadow;
+    groups.set(mat, entry);
+  }
+  for (const m of parts) m.removeFromParent();
+  for (const [mat, entry] of groups) {
+    const merged = entry.geos.length === 1 ? entry.geos[0] : mergeGeometries(entry.geos);
+    if (!merged) continue;
+    const mesh = new THREE.Mesh(merged, mat);
+    mesh.castShadow = entry.cast;
+    mesh.receiveShadow = entry.receive;
+    g.add(mesh);
+  }
 }
 
 function boxMesh(b: Box, mat: THREE.Material, cast = true) {
@@ -114,7 +156,7 @@ export function premiumCamera(room: Room): { pos: [number, number, number]; look
   };
 }
 
-export function buildPremiumLiving(room: Room, wallColor: string, detailed = true) {
+export function buildPremiumLiving(room: Room, wallColor: string, detailed = true, light = false) {
   const g = new THREE.Group();
   const W = room.rect.x1 - room.rect.x0;
   const D = room.rect.z1 - room.rect.z0;
@@ -451,8 +493,9 @@ export function buildPremiumLiving(room: Room, wallColor: string, detailed = tru
   soil.position.set(plantX, floorY + 0.45, plantZ);
   g.add(soil);
   const leafGeo = new THREE.PlaneGeometry(0.2, 0.46);
-  for (let i = 0; i < 34; i++) {
-    const ang = (i / 34) * Math.PI * 2 * 2.2 + (i % 5) * 0.3;
+  const leafCount = light ? 12 : 34;
+  for (let i = 0; i < leafCount; i++) {
+    const ang = (i / leafCount) * Math.PI * 2 * 2.2 + (i % 5) * 0.3;
     const lean = 0.35 + ((i * 29) % 100) / 100 * 0.75;
     const len = 0.8 + ((i * 53) % 100) / 100 * 0.7;
     const leaf = new THREE.Mesh(leafGeo, leafMat);
@@ -536,9 +579,14 @@ export function buildPremiumLiving(room: Room, wallColor: string, detailed = tru
     m.position.set(x, y, z);
     g.add(m);
   };
-  contact(sofaX, sofaZ, sofaDepth + 0.7, sofaLen + 0.8);
-  contact(tableX, tableZ, 1.6, 1.9, floorY + 0.016);
-  contact(plantX, plantZ, 1.0, 1.0);
+  if (!light) {
+    contact(sofaX, sofaZ, sofaDepth + 0.7, sofaLen + 0.8);
+    contact(tableX, tableZ, 1.6, 1.9, floorY + 0.016);
+    contact(plantX, plantZ, 1.0, 1.0);
+  }
+
+  // the whole room is now geometry: fold it into one mesh per material
+  mergeByMaterial(g);
 
   // ---------------------------------------------------------------- lighting
   // only the room being walked pays for a sun, its shadow map and the local

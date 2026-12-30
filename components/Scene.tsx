@@ -29,16 +29,57 @@ export default function Scene() {
       powerPreference: "high-performance",
       alpha: false,
     });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, isMobile ? 1.6 : 2));
+    // 2x on a retina laptop is four times the pixels of 1x for a difference
+    // you have to hold the screen against your face to see; 1.5 keeps the
+    // picture crisp and gives the frame a third of its pixels back
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, isMobile ? 1.5 : 1.5));
     renderer.setSize(host.clientWidth, host.clientHeight);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 0.68;
     renderer.shadowMap.enabled = !isMobile;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     host.appendChild(renderer.domElement);
-    // ?info=1 exposes the draw-call and triangle counts so the cost of the
-    // twenty floors can be measured instead of guessed at
-    if (params.has("info")) (window as unknown as { __info: THREE.WebGLInfo }).__info = renderer.info;
+    // ?info=1 exposes per-frame draw calls, triangles and frame time so the
+    // cost of the twenty floors can be measured instead of guessed at. The
+    // composer draws several passes a frame, so the counter is reset once per
+    // frame and read after the last pass: the number is the whole frame, not
+    // the last pass of it.
+    const probe = params.has("info")
+      ? { frames: [] as number[], cpu: [] as number[], last: 0, scene: null as THREE.Scene | null }
+      : null;
+    if (probe) {
+      renderer.info.autoReset = false;
+      const median = (a: number[]) => {
+        if (!a.length) return 0;
+        const s = [...a].sort((x, y) => x - y);
+        return +s[Math.floor(s.length / 2)].toFixed(2);
+      };
+      (window as unknown as { __stats: () => unknown }).__stats = () => {
+        let meshes = 0;
+        probe.scene?.traverse((o) => {
+          if ((o as THREE.Mesh).isMesh) meshes++;
+        });
+        const frames = probe.frames;
+        const over = frames.filter((f) => f > 20).length;
+        return {
+          calls: renderer.info.render.calls,
+          triangles: renderer.info.render.triangles,
+          geometries: renderer.info.memory.geometries,
+          textures: renderer.info.memory.textures,
+          programs: renderer.info.programs?.length ?? 0,
+          meshes,
+          frames: frames.length,
+          frameMs: median(frames),
+          frameP90: frames.length ? +[...frames].sort((x, y) => x - y)[Math.floor(frames.length * 0.9)].toFixed(2) : 0,
+          cpuMs: median(probe.cpu),
+          over20ms: over,
+        };
+      };
+      (window as unknown as { __reset: () => void }).__reset = () => {
+        probe.frames.length = 0;
+        probe.cpu.length = 0;
+      };
+    }
     if (params.has("dbg")) {
       const w = window as unknown as { __path: (floor: number) => unknown };
       (window as unknown as { __ray: () => unknown }).__ray = () => {
@@ -75,6 +116,7 @@ export default function Scene() {
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color("#08080a");
+    if (probe) probe.scene = scene;
 
     const camera = new THREE.PerspectiveCamera(
       isMobile ? 58 : 42,
@@ -154,6 +196,8 @@ export default function Scene() {
     let first = true;
 
     renderer.setAnimationLoop(() => {
+      const t0 = probe ? performance.now() : 0;
+      if (probe) renderer.info.reset();
       const t = clock.getElapsedTime();
       const damp = reduce ? 1 : 0.085;
       scrollStore.value += (scrollStore.target - scrollStore.value) * damp;
@@ -186,6 +230,19 @@ export default function Scene() {
 
       world.update(p, t);
       composer.render();
+
+      if (probe) {
+        const now = performance.now();
+        if (probe.last) {
+          const dt = now - probe.last;
+          // the first frames after a load carry the shader compile, so they are
+          // dropped rather than averaged in
+          if (probe.frames.length < 400 && dt < 5000) probe.frames.push(dt);
+        }
+        probe.last = now;
+        probe.cpu.push(now - t0);
+        if (probe.cpu.length > 400) probe.cpu.shift();
+      }
 
       if (first) {
         first = false;
