@@ -392,7 +392,16 @@ function stopsFor(plan: Plan): Stop[] {
       const tub = towards(r, face, 0.85);
       stops.push({ pos: beside(room, 0.6, sideSign * 0.35), look: tub, aim: EYE_H - 0.95, of: "bath:door" });
       stops.push({ pos: beside(room, Math.min(0.95, deepest), sideSign * 0.2), look: tub, aim: EYE_H - 0.95, of: "bath:in" });
-      stops.push({ pos: beside(room, 0.5, -sideSign * 0.4), look: mid, aim: EYE_H - 0.95, of: "bath:wide" });
+      // the vanity stands on the door's side of the room, so the last frame
+      // turns back towards the door wall and looks along it: the basin and the
+      // mirror are what he judges a bathroom by, and the old last frame looked
+      // at the tub and left them behind the camera
+      stops.push({
+        pos: corner(r, room.door, 0.72, 0.8),
+        look: towards(r, room.door, 0.34),
+        aim: EYE_H - 1.0,
+        of: "bath:vanity",
+      });
       return;
     }
 

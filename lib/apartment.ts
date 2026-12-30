@@ -381,9 +381,12 @@ function kitchenKit({ out, emis, p, v, hw, hd }: KitArgs) {
 function bathKit({ out, emis, p, v, hw, hd, doorLocal }: KitArgs) {
   // warm stone tile rather than a flat cool colour: at this size the surface is
   // what sells the room, not the fittings
-  const floorTile = "#b3a597";
-  const wallTile = "#cfc2b1";
-  const bandTile = "#a89a8b";
+  // the room was reading as a white box: tile, tub and floor all sat at the
+  // same near-white under the room light, so nothing held an edge. The tile is
+  // taken down to a real stone tone and the fittings stay light against it.
+  const floorTile = "#8f8271";
+  const wallTile = "#b0a190";
+  const bandTile = "#7d7062";
   bx(out, hw * 2 - 0.2, 0.02, hd * 2 - 0.2, 0, 0.45, 0, floorTile);
   // tiled walls up to the ceiling, with a darker band at dado height and grout
   // lines across it, so the room reads as tiled from the doorway
@@ -469,7 +472,7 @@ function bathKit({ out, emis, p, v, hw, hd, doorLocal }: KitArgs) {
   // a bath mat and a stool, so the floor is not bare
   bx(out, 0.9, 0.02, 0.5, 0, 0.47, -hd + 1.15, p.linen);
   bx(out, 0.42, 0.42, 0.42, hw - 0.5, 0.66, hd - 0.55, p.wood);
-  const light = new THREE.PlaneGeometry(0.7, 0.35);
+  const light = new THREE.PlaneGeometry(0.42, 0.24);
   light.rotateX(Math.PI / 2);
   light.translate(0, FLOOR_H - 0.16, 0);
   emis.push(light);
