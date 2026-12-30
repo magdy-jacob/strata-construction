@@ -178,7 +178,7 @@ export default function Scene() {
     if (params.has("hero")) {
       const room = planFor(0).rooms.find((r) => r.kind === "living");
       if (room) {
-        camera.fov = 56;
+        camera.fov = 46;
         camera.updateProjectionMatrix();
         const c = premiumCamera(room);
         hero = { pos: new THREE.Vector3(...c.pos), look: new THREE.Vector3(...c.look) };
@@ -221,7 +221,10 @@ export default function Scene() {
       // indoors the lens opens up: 42 degrees is the exterior's framing and it
       // makes a room read as a corridor, so ease to 62 while the walk is inside
       if (!hero) {
-        const wantFov = walkStore.phase === "inside" ? 62 : isMobile ? 58 : 42;
+        // 62 degrees indoors was wide enough that the floor under the lens took
+        // the bottom half of every room frame. 50 still holds a room from its
+        // doorway and gives the frame back to the furniture and the far wall.
+        const wantFov = walkStore.phase === "inside" ? (isMobile ? 56 : 50) : isMobile ? 58 : 42;
         if (Math.abs(camera.fov - wantFov) > 0.02) {
           camera.fov += (wantFov - camera.fov) * (reduce ? 1 : 0.18);
           camera.updateProjectionMatrix();

@@ -966,16 +966,18 @@ function makeBuilding(lowPower: boolean) {
   // one light rig, moved to whichever level the visitor is walking
   const lights = new THREE.Group();
   if (!lowPower) {
-    const livingLight = new THREE.PointLight(0xffe0bb, 26, 16, 2);
+    // the room rig was bright enough to clip a small room to white: the
+    // kitchen and the bathroom both lost their joinery in the glare
+    const livingLight = new THREE.PointLight(0xffe0bb, 12, 16, 2);
     livingLight.position.set(-3.2, FLOOR_H - 0.6, -2.4);
     lights.add(livingLight);
-    const hallLight = new THREE.PointLight(0xffe6c8, 18, 14, 2);
+    const hallLight = new THREE.PointLight(0xffe6c8, 9, 14, 2);
     hallLight.position.set(0, FLOOR_H - 0.6, 2.8);
     lights.add(hallLight);
-    const kitchenLight = new THREE.PointLight(0xffe8cc, 13, 12, 2);
+    const kitchenLight = new THREE.PointLight(0xffe8cc, 6.5, 12, 2);
     kitchenLight.position.set(3.9, FLOOR_H - 0.5, -3.2);
     lights.add(kitchenLight);
-    const frontLight = new THREE.PointLight(0xffe6c8, 10, 12, 2);
+    const frontLight = new THREE.PointLight(0xffe6c8, 5, 12, 2);
     frontLight.position.set(4.0, FLOOR_H - 0.5, 3.2);
     lights.add(frontLight);
   }
@@ -1618,7 +1620,7 @@ function makeParticles(count: number) {
 
 /* -------------------------------- camera --------------------------------- */
 
-type Key = { p: number; pos: [number, number, number]; look: [number, number, number] };
+type Key = { p: number; pos: [number, number, number]; look: [number, number, number]; of?: string };
 
 const EYE = 1.8;
 const WALK_FROM = 0.66;
@@ -1811,12 +1813,12 @@ function keysFor(plan: Plan, floor: number): Key[] {
       keys.push({ p: cursor, pos: [inIn[0], y, inIn[1]], look: [sp[0], y - 0.2, sp[2]] });
       const inAim = doorOf(b, stop.pos, 1.25);
       cursor += move * unit * 0.15;
-      keys.push({ p: cursor, pos: [inAim[0], y, inAim[1]], look: [sp[0], y - 0.2, sp[2]] });
+      keys.push({ p: cursor, pos: [inAim[0], y, inAim[1]], look: [sp[0], y - 0.2, sp[2]], of: stop.of });
       cursor += move * unit * 0.2;
-      keys.push({ p: cursor, pos: sp, look: sl });
+      keys.push({ p: cursor, pos: sp, look: sl, of: stop.of });
     } else {
       cursor += move * unit;
-      keys.push({ p: cursor, pos: sp, look: sl });
+      keys.push({ p: cursor, pos: sp, look: sl, of: stop.of });
     }
     cursor += hold * unit;
     keys.push({ p: cursor, pos: sp, look: sl });

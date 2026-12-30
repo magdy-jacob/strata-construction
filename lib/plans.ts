@@ -331,7 +331,7 @@ function stopsFor(plan: Plan): Stop[] {
     // with the far wall behind it instead of bare floor and glazing
     const g = openGroup(plan);
     const off = 1.0;
-    const back = 3.4;
+    const back = 4.2;
     const clampX = (x: number) => Math.max(hall.x0 + 1.1, Math.min(hall.x1 - 1.1, x));
     const clampZ = (z: number) => Math.max(hall.z0 + 1.1, Math.min(hall.z1 - 1.1, z));
     const pos: Point =
@@ -342,7 +342,7 @@ function stopsFor(plan: Plan): Stop[] {
           : plan.entry === "left"
             ? [clampX(g[0] - back), clampZ(g[1] + off)]
             : [clampX(g[0] + back), clampZ(g[1] + off)];
-    stops.push({ pos, look: g, of: "open:lead" });
+    stops.push({ pos, look: g, aim: 0.15, of: "open:lead" });
   }
 
   // Every room is shot from its own doorway, looking across at the middle of
@@ -351,7 +351,11 @@ function stopsFor(plan: Plan): Stop[] {
   // rooms came down to the plan's size: from a metre inside the door, a bed is
   // a wall. Aiming at the middle and standing back puts floor, furniture and
   // the far wall in the same frame, which is how a room actually reads.
-  const LOOK_H = 1.35; // what the camera aims at, above the floor
+  // the frames were reading as half floor: with the lens at 50 degrees and the
+  // aim at 1.35 m, the bottom half of every room was carpet. The aim goes up to
+  // roughly 2.1 m in the room, which leaves the floor about a third of the
+  // frame and gives the rest to the furniture and the far wall.
+  const LOOK_H = 1.6; // what the camera aims at, above the floor
   const EYE_H = 1.6;
   const depthTo = (r: Rect, side: Side): number =>
     side === "front" || side === "back" ? r.z1 - r.z0 : r.x1 - r.x0;

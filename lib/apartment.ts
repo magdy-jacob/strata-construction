@@ -724,7 +724,10 @@ export function buildApartment(plan: Plan, index: number, lowPower: boolean): TH
       metalness: 0.04,
       envMapIntensity: 0.5,
       emissive: new THREE.Color("#4a3c2c"),
-      emissiveIntensity: 0.9,
+      // 0.9 was lifting every interior surface to near-white and flattening the
+      // fittings into the walls; a third of that keeps the warm cast and lets
+      // the joinery, the tub and the worktop hold an edge
+      emissiveIntensity: 0.32,
     })
   );
   body.castShadow = false;
@@ -736,7 +739,7 @@ export function buildApartment(plan: Plan, index: number, lowPower: boolean): TH
     new THREE.MeshStandardMaterial({
       color: "#ffe8c8",
       emissive: new THREE.Color("#ffd6a2"),
-      emissiveIntensity: lowPower ? 1.6 : 2.3,
+      emissiveIntensity: lowPower ? 1.1 : 1.5,
       side: THREE.DoubleSide,
       roughness: 0.5,
     })

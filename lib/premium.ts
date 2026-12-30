@@ -151,8 +151,12 @@ export function premiumCamera(room: Room): { pos: [number, number, number]; look
     cz - x * sin + z * cos,
   ];
   return {
-    pos: toWorld(-0.95, 1.58, (room.rect.z1 - room.rect.z0) / 2 - 0.3),
-    look: toWorld(0.55, 1.16, -(room.rect.z1 - room.rect.z0) / 2 + 1.1),
+    // the frame he looked at was standing on the rug and looking down at it:
+    // the bottom half was carpet. The eye comes up to 1.72 and the aim to 1.42,
+    // and the camera steps back off the rug towards the doorway, so the room
+    // reads instead of the floor.
+    pos: toWorld(-0.95, 1.8, (room.rect.z1 - room.rect.z0) / 2 - 0.15),
+    look: toWorld(0.55, 1.8, -(room.rect.z1 - room.rect.z0) / 2 + 1.3),
   };
 }
 
