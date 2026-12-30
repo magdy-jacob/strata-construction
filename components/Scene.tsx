@@ -108,7 +108,11 @@ export default function Scene() {
         const plan = planFor(floor);
         return {
           keys: world.debugKeys(floor),
-          rooms: plan.rooms.map((r) => ({ ...r.rect, door: r.door, kind: r.kind })),
+          // the stops themselves, not just the interpolated camera keys: with
+          // only the keys it was impossible to tell which stop a frame came
+          // from, or why a stop aimed where it did
+          stops: plan.stops.map((s) => ({ of: s.of, pos: s.pos, look: s.look, aim: s.aim ?? null })),
+          rooms: plan.rooms.map((r) => ({ ...r.rect, door: r.door, kind: r.kind, face: r.face })),
           hall: plan.hall,
         };
       };
@@ -186,6 +190,18 @@ export default function Scene() {
         camera.updateProjectionMatrix();
         const c = premiumCamera(room);
         hero = { pos: new THREE.Vector3(...c.pos), look: new THREE.Vector3(...c.look) };
+      }
+    }
+
+    // ?eye=x,y,z&at=x,y,z pins the camera anywhere in the world, so a framing
+    // can be tried without rebuilding the walk. Debug only.
+    if (params.has("eye") && params.has("at")) {
+      const e = (params.get("eye") || "").split(",").map(Number);
+      const a = (params.get("at") || "").split(",").map(Number);
+      if (e.length === 3 && a.length === 3 && e.every((n) => !Number.isNaN(n))) {
+        camera.fov = Number(params.get("fov") || 50);
+        camera.updateProjectionMatrix();
+        hero = { pos: new THREE.Vector3(e[0], e[1], e[2]), look: new THREE.Vector3(a[0], a[1], a[2]) };
       }
     }
 
