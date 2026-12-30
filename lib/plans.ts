@@ -400,10 +400,14 @@ function stopsFor(plan: Plan): Stop[] {
       // turns back towards the door wall and looks along it: the basin and the
       // mirror are what he judges a bathroom by, and the old last frame looked
       // at the tub and left them behind the camera
+      // the vanity stands on a side wall at mid depth, not on the door wall, so
+      // a camera on the door wall looking along it misses the basin entirely.
+      // Stand back from the tub in the middle of the room and face the door
+      // wall: both side walls are then in frame and the vanity is on one of them
       stops.push({
-        pos: corner(r, room.door, 0.72, 0.8),
-        look: towards(r, room.door, 0.34),
-        aim: EYE_H - 1.0,
+        pos: towards(r, opposite(room.door), 0.32),
+        look: towards(r, room.door, 0.5),
+        aim: EYE_H - 1.25,
         of: "bath:vanity",
       });
       return;
