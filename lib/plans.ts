@@ -409,6 +409,16 @@ function stopsFor(plan: Plan): Stop[] {
       return;
     }
 
+    if (room.kind === "bedroom") {
+      // the bed is the subject and it is a low object: at a level aim the frame
+      // went over it to the open side and left the bed cut off at the bottom.
+      // Aim at the bed itself and stand back off the door line.
+      const bed = towards(r, face, 0.5);
+      stops.push({ pos: beside(room, 0.45, sideSign * 0.45), look: bed, aim: 0.6, of: "bedroom:door" });
+      stops.push({ pos: beside(room, Math.min(1.1, deepest), sideSign * 0.2), look: bed, aim: 0.55, of: "bedroom:wide" });
+      return;
+    }
+
     if (room.kind === "kitchen") {
       // the kitchen was shot from inside the room, close and low, so the frame
       // was wall cabinets and ceiling with the worktop cut at the bottom edge.
