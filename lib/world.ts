@@ -1719,7 +1719,23 @@ function keysFor(plan: Plan, floor: number): Key[] {
     return [at(stop), lookAt(stop)];
   };
 
-  const [entryPos, entryLook] = shot(entry);
+  const [entryPos, shotLook] = shot(entry);
+  // standing in the hall at the flat's door, the plan's entry aim lands on the
+  // living room's curtain a hand's width away, which is the tight shot on the
+  // sheet. Look down the hall instead: you come in through the door and see the
+  // flat, not the back of a curtain.
+  const entryLook = ((): [number, number, number] => {
+    const h = plan.hall;
+    const inHall =
+      entryPos[0] >= h.x0 && entryPos[0] <= h.x1 && entryPos[2] >= h.z0 && entryPos[2] <= h.z1;
+    if (!inHall) return shotLook;
+    if (h.x1 - h.x0 >= h.z1 - h.z0) {
+      const farX = Math.abs(entryPos[0] - h.x0) > Math.abs(h.x1 - entryPos[0]) ? h.x0 : h.x1;
+      return [farX, y - 0.35, entryPos[2]];
+    }
+    const farZ = Math.abs(entryPos[2] - h.z0) > Math.abs(h.z1 - entryPos[2]) ? h.z0 : h.z1;
+    return [entryPos[0], y - 0.35, farZ];
+  })();
   keys.push({ p: cursor, pos: entryPos, look: entryLook });
   cursor += hold * unit;
   keys.push({ p: cursor, pos: entryPos, look: entryLook });
@@ -1917,14 +1933,27 @@ function clearWalls(keys: Key[], plan: Plan): Key[] {
     const r = rects.find((rr) => x >= rr.rect.x0 && x <= rr.rect.x1 && z >= rr.rect.z0 && z <= rr.rect.z1);
     if (!r || atDoor(r, x, z)) return pos;
     const { x0, x1, z0, z1 } = r.rect;
-    const clear = Math.min(x - x0, x1 - x, z - z0, z1 - z);
-    if (clear >= 0.6) return pos;
+    // 0.6 m off a wall is still close enough for a slatted media wall or a
+    // curtain to fill half the frame at this lens. 0.9 keeps the room in it.
+    // Stepping diagonally towards the middle buys only part of that back on
+    // the axis that matters, so keep stepping until the clearance is real.
     const cx = (x0 + x1) / 2;
     const cz = (z0 + z1) / 2;
-    const d = Math.hypot(cx - x, cz - z);
-    if (d < 0.05) return pos;
-    const push = Math.min(d, 0.6 - clear + 0.05);
-    return [x + ((cx - x) / d) * push, pos[1], z + ((cz - z) / d) * push];
+    // the hall is walked wider still: the living room's window wall and its
+    // curtain sit on the hall side, and at a metre the sheer fills the frame
+    const want = r.door === undefined ? 1.45 : 0.9;
+    let px = x;
+    let pz = z;
+    for (let step = 0; step < 8; step++) {
+      const clear = Math.min(px - x0, x1 - px, pz - z0, z1 - pz);
+      if (clear >= want) break;
+      const d = Math.hypot(cx - px, cz - pz);
+      if (d < 0.05) break;
+      const push = Math.min(d, want - clear + 0.05);
+      px += ((cx - px) / d) * push;
+      pz += ((cz - pz) / d) * push;
+    }
+    return [px, pos[1], pz];
   };
   // and turn any frame that is looking at masonry from across the room too: a
   // wall two metres away fills the picture just as well as one at arm's length

@@ -343,9 +343,14 @@ export function buildPremiumLiving(room: Room, wallColor: string, detailed = tru
   const tableMat = new THREE.MeshStandardMaterial({
     ...use(a?.floor, woodMaps("#7d6046", "#57412f")),
     color: new THREE.Color("#a97c4e"),
-    roughness: 0.5,
+    // a glossy top put a blown white specular on the table right where the
+    // camera looks, which read as a light leak rather than a highlight
+    roughness: 0.78,
     metalness: 0.02,
-    envMapIntensity: 0.8,
+    envMapIntensity: 0.35,
+    // the wood's roughness map drops the top back to glossy in patches, which
+    // is where the blown white streak on the table came from
+    roughnessMap: null,
   });
   for (const t of [tableMat.map, tableMat.normalMap, tableMat.roughnessMap]) {
     if (t) t.repeat.set(0.7, 1.0);
@@ -397,21 +402,21 @@ export function buildPremiumLiving(room: Room, wallColor: string, detailed = tru
     const ctx = c.getContext("2d");
     if (ctx) {
       const grad = ctx.createRadialGradient(64, 64, 4, 64, 64, 62);
-      grad.addColorStop(0, "rgba(255,214,166,0.85)");
-      grad.addColorStop(0.45, "rgba(255,190,132,0.35)");
+      grad.addColorStop(0, "rgba(255,198,150,0.22)");
+      grad.addColorStop(0.45, "rgba(255,182,126,0.10)");
       grad.addColorStop(1, "rgba(255,180,120,0)");
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, 128, 128);
     }
     const tex = new THREE.CanvasTexture(c);
     const glow = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.8, 1.15),
+      new THREE.PlaneGeometry(0.6, 0.92),
       new THREE.MeshBasicMaterial({
         map: tex,
         transparent: true,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
-        opacity: 0.5,
+        opacity: 0.2,
       })
     );
     glow.rotation.x = -Math.PI / 2;
