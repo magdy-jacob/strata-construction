@@ -441,8 +441,13 @@ function stopsFor(plan: Plan): Stop[] {
         (r.x0 + r.x1) / 2 + tubLocalX * cosB + tubLocalZ * sinB,
         (r.z0 + r.z1) / 2 - tubLocalX * sinB + tubLocalZ * cosB,
       ];
-      const lookAt: Point = [(basinWorld[0] + tubWorld[0]) / 2, (basinWorld[1] + tubWorld[1]) / 2];
-      const corner: Point = [r.x0 + 0.85, r.z1 - 0.75];
+      // weighted towards the basin, not the midpoint: at the midpoint the
+      // vanity sat half out of the left edge of the frame
+      const lookAt: Point = [
+        basinWorld[0] * 0.62 + tubWorld[0] * 0.38,
+        basinWorld[1] * 0.62 + tubWorld[1] * 0.38,
+      ];
+      const corner: Point = [r.x0 + 0.7, r.z1 - 0.6];
       stops.push({
         pos: [Math.max(r.x0 + 0.45, Math.min(r.x1 - 0.45, corner[0])), Math.max(r.z0 + 0.45, Math.min(r.z1 - 0.45, corner[1]))],
         look: lookAt,

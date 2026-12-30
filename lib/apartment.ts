@@ -517,11 +517,17 @@ function bathKit({ out, emis, p, v, hw, hd, doorLocal }: KitArgs) {
   const doorX = Math.abs(doorLocal.x) > Math.abs(doorLocal.z) ? Math.sign(doorLocal.x) : 0;
   const tubX = doorX !== 0 ? -doorX * 0.3 : 0;
   const tubW = Math.min(1.7, hw * 2 - 1.2);
-  bx(out, tubW, 0.5, 0.72, tubX, 0.7, -hd + 0.4, p.stone);
-  bx(out, tubW - 0.2, 0.06, 0.5, tubX, 0.96, -hd + 0.4, p.tile);
-  bx(out, 0.09, 0.2, 0.09, tubX + tubW / 2 - 0.18, 1.06, -hd + 0.4, "#9aa0a8");
-  bx(out, 0.22, 0.05, 0.06, tubX + tubW / 2 - 0.3, 1.15, -hd + 0.4, "#9aa0a8");
-  bx(out, 0.06, 0.02, tubW - 0.26, tubX, 1.0, -hd + 0.4, "#8f9a9e");
+  const tubZ = -hd + 0.4;
+  bx(out, tubW, 0.5, 0.72, tubX, 0.7, tubZ, p.stone);
+  // the top as a rim around an open basin, not a slab: a solid top made the tub
+  // read as a bench with a tap on it
+  bx(out, tubW, 0.06, 0.09, tubX, 0.96, tubZ - 0.205, p.tile);
+  bx(out, tubW, 0.06, 0.09, tubX, 0.96, tubZ + 0.205, p.tile);
+  bx(out, 0.09, 0.06, 0.5, tubX - tubW / 2 + 0.045, 0.96, tubZ, p.tile);
+  bx(out, 0.09, 0.06, 0.5, tubX + tubW / 2 - 0.045, 0.96, tubZ, p.tile);
+  bx(out, tubW - 0.18, 0.04, 0.32, tubX, 0.9, tubZ, "#c6cfd1");
+  bx(out, 0.09, 0.22, 0.09, tubX + tubW / 2 - 0.2, 1.07, tubZ, "#9aa0a8");
+  bx(out, 0.2, 0.05, 0.06, tubX + tubW / 2 - 0.31, 1.17, tubZ, "#9aa0a8");
   // basin on the side wall with a mirror over it
   const basinSide = doorX !== 0 ? doorX : v.basinSide;
   const sx = basinSide * (hw - 0.35);
