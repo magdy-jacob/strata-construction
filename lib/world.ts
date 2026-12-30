@@ -1821,7 +1821,7 @@ function keysFor(plan: Plan, floor: number): Key[] {
       keys.push({ p: cursor, pos: sp, look: sl, of: stop.of });
     }
     cursor += hold * unit;
-    keys.push({ p: cursor, pos: sp, look: sl });
+    keys.push({ p: cursor, pos: sp, look: sl, of: stop.of });
   }
 
   const dir = OUTWARD[plan.exit] ?? [0, -1];

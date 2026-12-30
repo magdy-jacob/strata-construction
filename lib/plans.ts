@@ -400,14 +400,43 @@ function stopsFor(plan: Plan): Stop[] {
       // turns back towards the door wall and looks along it: the basin and the
       // mirror are what he judges a bathroom by, and the old last frame looked
       // at the tub and left them behind the camera
-      // the vanity stands on a side wall at mid depth, not on the door wall, so
-      // a camera on the door wall looking along it misses the basin entirely.
-      // Stand back from the tub in the middle of the room and face the door
-      // wall: both side walls are then in frame and the vanity is on one of them
+      // The vanity is on a side wall at mid depth, and which side depends on
+      // the door and the room's face after the kit is rotated. Guessing a wall
+      // put the basin out of frame three times, so the basin's own position is
+      // worked out here with the same transform the bathroom kit uses, and the
+      // camera stands across the room from it looking straight at it.
+      const rotB = face === "back" ? 0 : face === "front" ? Math.PI : face === "left" ? Math.PI / 2 : -Math.PI / 2;
+      const dirB: Record<string, [number, number]> = {
+        front: [0, 1],
+        back: [0, -1],
+        left: [-1, 0],
+        right: [1, 0],
+      };
+      const dB = dirB[room.door];
+      const cosB = Math.cos(rotB);
+      const sinB = Math.sin(rotB);
+      const doorLocalX = dB[0] * cosB - dB[1] * sinB;
+      const doorLocalZ = dB[0] * sinB + dB[1] * cosB;
+      const doorXb = Math.abs(doorLocalX) > Math.abs(doorLocalZ) ? Math.sign(doorLocalX) : 0;
+      const basinSide = doorXb !== 0 ? doorXb : plan.id % 2 === 0 ? -1 : 1;
+      const hwB = (r.x1 - r.x0) / 2;
+      const basinLocalX = basinSide * (hwB - 0.35);
+      const basinLocalZ = 0.2;
+      const basinWorld: Point = [
+        (r.x0 + r.x1) / 2 + basinLocalX * cosB + basinLocalZ * sinB,
+        (r.z0 + r.z1) / 2 - basinLocalX * sinB + basinLocalZ * cosB,
+      ];
+      // stand back across the room from the basin, three quarters of the way,
+      // so the mirror, the top and the bowl are all in the frame
+      const midR: Point = [(r.x0 + r.x1) / 2, (r.z0 + r.z1) / 2];
+      const stand: Point = [
+        midR[0] - (basinWorld[0] - midR[0]) * 0.72,
+        midR[1] - (basinWorld[1] - midR[1]) * 0.72,
+      ];
       stops.push({
-        pos: towards(r, opposite(room.door), 0.32),
-        look: towards(r, room.door, 0.5),
-        aim: EYE_H - 1.25,
+        pos: [Math.max(r.x0 + 0.4, Math.min(r.x1 - 0.4, stand[0])), Math.max(r.z0 + 0.4, Math.min(r.z1 - 0.4, stand[1]))],
+        look: basinWorld,
+        aim: EYE_H - 1.3,
         of: "bath:vanity",
       });
       return;
