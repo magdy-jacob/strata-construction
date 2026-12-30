@@ -194,8 +194,9 @@ export default function Scene() {
     }
 
     // ?eye=x,y,z&at=x,y,z pins the camera anywhere in the world, so a framing
-    // can be tried without rebuilding the walk. Debug only.
-    if (params.has("eye") && params.has("at")) {
+    // can be tried without rebuilding the walk. Debug only, and gated behind
+    // ?dbg so nothing in a normal visit can move the camera off the walk.
+    if (params.has("dbg") && params.has("eye") && params.has("at")) {
       const e = (params.get("eye") || "").split(",").map(Number);
       const a = (params.get("at") || "").split(",").map(Number);
       if (e.length === 3 && a.length === 3 && e.every((n) => !Number.isNaN(n))) {
