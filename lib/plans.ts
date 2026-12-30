@@ -430,17 +430,23 @@ function stopsFor(plan: Plan): Stop[] {
         (r.x0 + r.x1) / 2 + basinLocalX * cosB + basinLocalZ * sinB,
         (r.z0 + r.z1) / 2 - basinLocalX * sinB + basinLocalZ * cosB,
       ];
-      // stand back across the room from the basin, three quarters of the way,
-      // so the mirror, the top and the bowl are all in the frame
-      const midR: Point = [(r.x0 + r.x1) / 2, (r.z0 + r.z1) / 2];
-      const stand: Point = [
-        midR[0] - (basinWorld[0] - midR[0]) * 0.42,
-        midR[1] - (basinWorld[1] - midR[1]) * 0.42,
+      // the tub stands on the opposite side wall at mid depth: shoot the far
+      // corner on the diagonal from the empty corner, so the vanity, the mirror
+      // and the tub are all in one frame. Head on, the basin filled the middle
+      // and both flanks were bare wall.
+      const hdB = (turnedB ? r.x1 - r.x0 : r.z1 - r.z0) / 2;
+      const tubLocalX = -basinSide * 0.3;
+      const tubLocalZ = -hdB + 0.4;
+      const tubWorld: Point = [
+        (r.x0 + r.x1) / 2 + tubLocalX * cosB + tubLocalZ * sinB,
+        (r.z0 + r.z1) / 2 - tubLocalX * sinB + tubLocalZ * cosB,
       ];
+      const lookAt: Point = [(basinWorld[0] + tubWorld[0]) / 2, (basinWorld[1] + tubWorld[1]) / 2];
+      const corner: Point = [r.x0 + 0.85, r.z1 - 0.75];
       stops.push({
-        pos: [Math.max(r.x0 + 0.4, Math.min(r.x1 - 0.4, stand[0])), Math.max(r.z0 + 0.4, Math.min(r.z1 - 0.4, stand[1]))],
-        look: basinWorld,
-        aim: EYE_H - 1.3,
+        pos: [Math.max(r.x0 + 0.45, Math.min(r.x1 - 0.45, corner[0])), Math.max(r.z0 + 0.45, Math.min(r.z1 - 0.45, corner[1]))],
+        look: lookAt,
+        aim: EYE_H - 1.15,
         of: "bath:vanity",
       });
       return;
