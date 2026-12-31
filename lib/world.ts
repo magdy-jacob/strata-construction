@@ -1659,23 +1659,38 @@ function makeParticles(count: number) {
 
 /* -------------------------------- camera --------------------------------- */
 
-type Key = { p: number; pos: [number, number, number]; look: [number, number, number]; of?: string };
+type Key = {
+  p: number;
+  pos: [number, number, number];
+  look: [number, number, number];
+  of?: string;
+  // a beat: the lens is looking at one thing. the walls are cleared harder at
+  // these frames, because a beat is the picture the visitor actually reads
+  hold?: boolean;
+};
 
 const EYE = 1.8;
-const WALK_FROM = 0.66;
-const WALK_TO = 0.962;
-const EXIT_TO = 0.976;
+// The camera runs on its own progress scale, and the page feeds it through the
+// walk track rather than through the page's own length. These are shares of
+// that tour, not of the document:
+//   0.00 - 0.10  the tower from outside, while the site is still being read
+//   0.10 - 0.16  the climb to the chosen level and the approach to the door
+//   0.16 - 0.86  the walk through the flat
+//   0.86 - 1.00  the way out of the door and the pull back behind the tower
+const EXT_TO = 0.1;
+const WALK_FROM = 0.16;
+const WALK_TO = 0.86;
 
 // the tower seen from outside, before the walk starts
-const EXTERIOR: Key[] = [
+const EXTERIOR: Key[] = ([
   { p: 0.0, pos: [78, 44, 96], look: [0, 32, 0] },
-  { p: 0.12, pos: [74, 40, 88], look: [0, 31, 0] },
-  { p: 0.22, pos: [80, 32, 82], look: [0, 27, 0] },
-  { p: 0.34, pos: [104, 36, 78], look: [0, 29, 0] },
-  { p: 0.44, pos: [86, 48, 66], look: [0, 34, 0] },
-  { p: 0.52, pos: [-96, 54, 82], look: [0, 34, 0] },
-  { p: 0.56, pos: [-58, 40, 58], look: [0, 30, 0] },
-];
+  { p: 0.214, pos: [74, 40, 88], look: [0, 31, 0] },
+  { p: 0.393, pos: [80, 32, 82], look: [0, 27, 0] },
+  { p: 0.607, pos: [104, 36, 78], look: [0, 29, 0] },
+  { p: 0.786, pos: [86, 48, 66], look: [0, 34, 0] },
+  { p: 0.929, pos: [-96, 54, 82], look: [0, 34, 0] },
+  { p: 1.0, pos: [-58, 40, 58], look: [0, 30, 0] },
+] as Key[]).map((k) => ({ ...k, p: k.p * EXT_TO }));
 
 const OUTWARD: Record<string, [number, number]> = {
   front: [0, 1],
@@ -1706,11 +1721,67 @@ function keysFor(plan: Plan, floor: number): Key[] {
     keys.push({ p: A0 + span * t, pos, look });
   }
 
-  const move = 0.85;
-  const hold = 1.15;
-  const units = hold + (stops.length - 1) * (move + hold);
-  const unit = (WALK_TO - WALK_FROM) / units;
-  let cursor = WALK_FROM;
+  // ---- pacing ---------------------------------------------------------
+  // The walk used to be a sprint between dead stops: the lens stood perfectly
+  // still for a beat, then crossed the whole room in the same number of pixels,
+  // which is what made a level feel violent rather than walked. Now every
+  // segment's share of the scroll is set by how far it travels (and how far it
+  // turns), so the camera holds one walking pace, and a beat is a slow creep
+  // towards the thing you are looking at instead of a freeze.
+  const CREEP_LEN = 0.45; // metres the lens creeps in at a beat
+  const CREEP_W = 1.5; // the share of scroll that creep gets, i.e. how slow
+
+  type Pt = {
+    pos: [number, number, number];
+    look: [number, number, number];
+    of?: string;
+    hold?: boolean;
+    w: number;
+  };
+  const pts: Pt[] = [];
+  const angle = (
+    a: [number, number, number],
+    b: [number, number, number]
+  ): number => {
+    const la = Math.hypot(a[0], a[1], a[2]) || 1;
+    const lb = Math.hypot(b[0], b[1], b[2]) || 1;
+    const dot = (a[0] * b[0] + a[1] * b[1] + a[2] * b[2]) / (la * lb);
+    return Math.acos(Math.max(-1, Math.min(1, dot)));
+  };
+  // w is the segment leading INTO this point: the metres travelled plus a
+  // weight for turning, so a doorway turn is not done at walking speed
+  const step = (
+    pos: [number, number, number],
+    look: [number, number, number],
+    extra: { of?: string; hold?: boolean; w?: number } = {}
+  ) => {
+    const prev = pts[pts.length - 1];
+    let w = extra.w ?? 0;
+    if (!w) {
+      if (prev) {
+        const d = Math.hypot(pos[0] - prev.pos[0], pos[1] - prev.pos[1], pos[2] - prev.pos[2]);
+        const turn = angle(
+          [prev.look[0] - prev.pos[0], prev.look[1] - prev.pos[1], prev.look[2] - prev.pos[2]],
+          [look[0] - pos[0], look[1] - pos[1], look[2] - pos[2]]
+        );
+        w = Math.max(0.25, d) + 0.55 * turn;
+      } else w = 0.001;
+    }
+    pts.push({ pos, look, of: extra.of, hold: extra.hold, w });
+  };
+  // the creep at a beat: one small step towards what you are looking at, kept
+  // well short of it so the lens never ends up inside the furniture
+  const creep = (
+    pos: [number, number, number],
+    look: [number, number, number]
+  ): [number, number, number] => {
+    const dx = look[0] - pos[0];
+    const dz = look[2] - pos[2];
+    const len = Math.hypot(dx, dz) || 1;
+    const room = Math.max(0, len - 1.1);
+    const amount = Math.min(CREEP_LEN, room);
+    return [pos[0] + (dx / len) * amount, pos[1], pos[2] + (dz / len) * amount];
+  };
 
   // the premium living room carries its own furniture, laid out from the room's
   // own axes, so the plan's door side is not where its media wall is. On the
@@ -1777,10 +1848,9 @@ function keysFor(plan: Plan, floor: number): Key[] {
     const farZ = Math.abs(entryPos[2] - h.z0) > Math.abs(h.z1 - entryPos[2]) ? h.z0 : h.z1;
     return [entryPos[0], y - 0.35, farZ];
   })();
-  keys.push({ p: cursor, pos: entryPos, look: entryLook });
-  cursor += hold * unit;
-  keys.push({ p: cursor, pos: entryPos, look: entryLook });
-
+  // in at the door: stand in the opening, then one slow step further in
+  step(entryPos, entryLook, { hold: true });
+  step(creep(entryPos, entryLook), entryLook, { hold: true, w: CREEP_W });
   for (let i = 1; i < stops.length; i++) {
     const stop = stops[i];
     const [sp, sl] = shot(stop);
@@ -1840,50 +1910,106 @@ function keysFor(plan: Plan, floor: number): Key[] {
       // across the face of the door wall, off the opening, and the frame fills
       // with masonry for the beat it takes to cross.
       const outAim = doorOf(a, prev.pos, 1.25);
-      cursor += move * unit * 0.15;
-      keys.push({ p: cursor, pos: [outAim[0], y, outAim[1]], look: [outOut[0], y - 0.1, outOut[1]] });
-      cursor += move * unit * 0.15;
-      keys.push({ p: cursor, pos: [outIn[0], y, outIn[1]], look: [outOut[0], y - 0.1, outOut[1]] });
-      cursor += move * unit * 0.15;
-      keys.push({ p: cursor, pos: [outOut[0], y, outOut[1]], look: [hx, y - 0.15, hz] });
-      cursor += move * unit * 0.2;
+      step([outAim[0], y, outAim[1]], [outOut[0], y - 0.1, outOut[1]]);
+      step([outIn[0], y, outIn[1]], [outOut[0], y - 0.1, outOut[1]]);
+      step([outOut[0], y, outOut[1]], [hx, y - 0.15, hz]);
       // at the middle of the hall look down its length, not at the next door:
       // aiming at the door swings the lens past the corner between the two
       // rooms and the frame is half wall, which is the crowded corridor shot
       const hallLongX = plan.hall.x1 - plan.hall.x0 >= plan.hall.z1 - plan.hall.z0;
       const farX = Math.abs(hx - plan.hall.x0) > Math.abs(plan.hall.x1 - hx) ? plan.hall.x0 : plan.hall.x1;
       const farZ = Math.abs(hz - plan.hall.z0) > Math.abs(plan.hall.z1 - hz) ? plan.hall.z0 : plan.hall.z1;
-      keys.push({
-        p: cursor,
-        pos: [hx, y, hz],
-        look: hallLongX ? [farX, y - 0.15, hz] : [hx, y - 0.15, farZ],
-      });
-      cursor += move * unit * 0.15;
-      keys.push({ p: cursor, pos: [inOut[0], y, inOut[1]], look: [inIn[0], y - 0.1, inIn[1]] });
-      cursor += move * unit * 0.15;
-      keys.push({ p: cursor, pos: [inIn[0], y, inIn[1]], look: [sp[0], y - 0.2, sp[2]] });
+      step([hx, y, hz], hallLongX ? [farX, y - 0.15, hz] : [hx, y - 0.15, farZ]);
+      step([inOut[0], y, inOut[1]], [inIn[0], y - 0.1, inIn[1]]);
+      step([inIn[0], y, inIn[1]], [sp[0], y - 0.2, sp[2]]);
       const inAim = doorOf(b, stop.pos, 1.25);
-      cursor += move * unit * 0.15;
-      keys.push({ p: cursor, pos: [inAim[0], y, inAim[1]], look: [sp[0], y - 0.2, sp[2]], of: stop.of });
-      cursor += move * unit * 0.2;
-      keys.push({ p: cursor, pos: sp, look: sl, of: stop.of });
+      step([inAim[0], y, inAim[1]], [sp[0], y - 0.2, sp[2]], { of: stop.of });
+      step(sp, sl, { of: stop.of, hold: true });
     } else {
-      cursor += move * unit;
-      keys.push({ p: cursor, pos: sp, look: sl, of: stop.of });
+      step(sp, sl, { of: stop.of, hold: true });
     }
-    cursor += hold * unit;
-    keys.push({ p: cursor, pos: sp, look: sl, of: stop.of });
+    // the beat: the lens does not stop, it takes one slow step further in
+    step(creep(sp, sl), sl, { of: stop.of, hold: true, w: CREEP_W });
   }
 
+  // ---- the way out ------------------------------------------------------
+  // Out through the door, a few steps away from the facade, and only then up
+  // and round to the back of the tower: the walk used to cut from the last
+  // stop to a shot 100 m away in one move, which read as the camera vanishing
+  // rather than leaving the building.
   const dir = OUTWARD[plan.exit] ?? [0, -1];
-  const out: [number, number] = [exitStop.pos[0] + dir[0] * 4.5, exitStop.pos[1] + dir[1] * 4.5];
-  keys.push({
-    p: EXIT_TO,
-    pos: [out[0], y + 0.1, out[1]],
-    look: [out[0] + dir[0] * 24, y - 0.4, out[1] + dir[1] * 24],
-  });
-  keys.push({ p: 0.988, pos: [-34, 42, -48], look: [0, 26, 0] });
-  keys.push({ p: 1.0, pos: [-62, 66, -78], look: [0, 22, 0] });
+  const walkEnd = pts.length;
+  const az0 = Math.atan2(dir[1], dir[0]);
+  const FINAL: { pos: [number, number, number]; look: [number, number, number] } = {
+    pos: [-62, 66, -78],
+    look: [0, 22, 0],
+  };
+  const az1 = Math.atan2(FINAL.pos[2], FINAL.pos[0]);
+  let dAz = az1 - az0;
+  while (dAz > Math.PI) dAz -= Math.PI * 2;
+  while (dAz < -Math.PI) dAz += Math.PI * 2;
+  const outAt = (r: number): [number, number, number] => [
+    exitStop.pos[0] + dir[0] * r,
+    y + 0.1,
+    exitStop.pos[1] + dir[1] * r,
+  ];
+  // the threshold, then two steps out of the flat with the lens still facing
+  // the way you are walking
+  step(outAt(0.5), [exitStop.pos[0] + dir[0] * 14, y - 0.2, exitStop.pos[1] + dir[1] * 14], { w: 0.9 });
+  step(outAt(2.4), [exitStop.pos[0] + dir[0] * 16, y - 0.45, exitStop.pos[1] + dir[1] * 16], { w: 1.5 });
+  step(outAt(6.0), [exitStop.pos[0] + dir[0] * 20, y - 0.7, exitStop.pos[1] + dir[1] * 20], { w: 2.0 });
+  // now the turn: lift off the pavement, swing round the corner of the tower
+  // and keep going until the whole building is in frame from behind
+  const arc: Array<[number, number, number, number]> = [
+    // radius from the tower, height, share of the swing done, weight
+    [16, y + 5, 0.16, 2.4],
+    [32, y + 14, 0.42, 3.0],
+    [58, y + 28, 0.7, 3.2],
+    [86, y + 39, 0.9, 3.2],
+  ];
+  for (const [r, h, s, w] of arc) {
+    const az = az0 + dAz * s;
+    step([Math.cos(az) * r, h, Math.sin(az) * r], [0, 22, 0], { w });
+  }
+  step(FINAL.pos, FINAL.look, { w: 2.4 });
+
+  // Pace the walk by what it actually does. Every segment's share is measured
+  // again from the finished geometry: metres travelled, plus a term for how far
+  // the lens turns, and a beat gets a share that is a third of the walking
+  // speed. Doing it here rather than while the points are pushed means a
+  // segment that turned out longer than planned (a room shot built from the
+  // room's own camera can land further from its door than the plan's stop) is
+  // still walked at walking pace instead of being crossed in one flick.
+  for (let i = 1; i < walkEnd; i++) {
+    const a = pts[i - 1];
+    const b = pts[i];
+    const d = Math.hypot(b.pos[0] - a.pos[0], b.pos[1] - a.pos[1], b.pos[2] - a.pos[2]);
+    const turn = angle(
+      [a.look[0] - a.pos[0], a.look[1] - a.pos[1], a.look[2] - a.pos[2]],
+      [b.look[0] - b.pos[0], b.look[1] - b.pos[1], b.look[2] - b.pos[2]]
+    );
+    b.w = b.hold
+      ? Math.max(0.1, Math.min(d, 0.9) / 0.34)
+      : Math.max(0.08, Math.min(d, 5)) + 0.3 * turn;
+  }
+
+  // the walk's own keys are laid out in the shares of the scroll their segments
+  // earned above; the exit keeps its own band at the end
+  const walkPts = pts.slice(0, walkEnd);
+  const exitPts = pts.slice(walkEnd);
+  const total = walkPts.reduce((s, q) => s + q.w, 0) || 1;
+  let acc = WALK_FROM;
+  keys.push({ p: acc, pos: walkPts[0].pos, look: walkPts[0].look, of: walkPts[0].of, hold: walkPts[0].hold });
+  for (let i = 1; i < walkPts.length; i++) {
+    acc += ((WALK_TO - WALK_FROM) * walkPts[i].w) / total;
+    keys.push({ p: acc, pos: walkPts[i].pos, look: walkPts[i].look, of: walkPts[i].of, hold: walkPts[i].hold });
+  }
+  const exitTotal = exitPts.slice(1).reduce((s, q) => s + q.w, 0) || 1;
+  let eacc = WALK_TO;
+  for (let i = 1; i < exitPts.length; i++) {
+    eacc += ((1 - WALK_TO) * exitPts[i].w) / exitTotal;
+    keys.push({ p: eacc, pos: exitPts[i].pos, look: exitPts[i].look });
+  }
 
   // A stop aimed at a wall half a metre away is a blank panel, whatever the
   // path did to get there. Walk the keys and, wherever the lens is looking at
@@ -1894,11 +2020,9 @@ function keysFor(plan: Plan, floor: number): Key[] {
   for (let ki = 0; ki < keys.length; ki++) {
     const k = keys[ki];
     if (k.p < WALK_FROM || k.p > WALK_TO) continue;
-    // a hold is the frame the viewer actually looks at: the camera stands
-    // still here, so it must not be left staring at the door it came in by
-    const prevKey = keys[ki - 1];
-    const isHold =
-      !!prevKey && prevKey.pos[0] === k.pos[0] && prevKey.pos[2] === k.pos[2];
+    // a beat is the frame the viewer actually looks at: the lens is standing
+    // in it, so it must not be left staring at the door it came in by
+    const isHold = !!k.hold;
     let x = k.pos[0];
     let z = k.pos[2];
     const hitRect = rects.find(
@@ -1951,7 +2075,48 @@ function keysFor(plan: Plan, floor: number): Key[] {
     k.look = [midX, k.look[1], midZ];
   }
 
-  return clearWalls(keys, plan);
+  const paced = clearWalls(keys, plan);
+  // clearWalls moves points off the walls, which can stretch a segment after it
+  // was weighted, so the shares are measured once more on the keys the camera
+  // will actually follow: the walk keeps one walking pace end to end
+  const repace = (from: number, to: number) => {
+    const inside: Key[] = [];
+    for (let i = 0; i < paced.length; i++) {
+      if (paced[i].p > from && paced[i].p < to) inside.push(paced[i]);
+    }
+    let total = 0;
+    const w: number[] = [];
+    for (let i = 0; i < inside.length; i++) {
+      const a = i === 0 ? paced[paced.findIndex((k) => k.p <= from)] : inside[i - 1];
+      const b = inside[i];
+      const d = Math.hypot(b.pos[0] - a.pos[0], b.pos[1] - a.pos[1], b.pos[2] - a.pos[2]);
+      const turn = Math.acos(
+        Math.max(
+          -1,
+          Math.min(
+            1,
+            ((a.look[0] - a.pos[0]) * (b.look[0] - b.pos[0]) +
+              (a.look[1] - a.pos[1]) * (b.look[1] - b.pos[1]) +
+              (a.look[2] - a.pos[2]) * (b.look[2] - b.pos[2])) /
+              ((Math.hypot(a.look[0] - a.pos[0], a.look[1] - a.pos[1], a.look[2] - a.pos[2]) || 1) *
+                (Math.hypot(b.look[0] - b.pos[0], b.look[1] - b.pos[1], b.look[2] - b.pos[2]) || 1))
+          )
+        )
+      );
+      const weight = b.hold
+        ? Math.max(0.1, Math.min(d, 0.9) / 0.34)
+        : Math.max(0.08, Math.min(d, 5)) + 0.3 * turn;
+      w.push(weight);
+      total += weight;
+    }
+    let acc = from;
+    for (let i = 0; i < inside.length; i++) {
+      acc += ((to - from) * w[i]) / (total || 1);
+      inside[i].p = acc;
+    }
+  };
+  repace(WALK_FROM, WALK_TO);
+  return paced;
 }
 
 // Keep the lens off the walls along the whole move, not just at the stops: the
@@ -2103,24 +2268,79 @@ function clearWalls(keys: Key[], plan: Plan): Key[] {
 const vPos = new THREE.Vector3();
 const vLook = new THREE.Vector3();
 
+// Tangents for the path, one set per key list, built once. A plain smoothstep
+// between every pair of keys stops the camera dead at each key, and the walk
+// has a hundred and fifty of them: the lens pulsed all the way through a flat.
+// A cubic through the keys with the tangents taken from the neighbours keeps
+// the speed continuous, and the tangents are clamped so the curve can never
+// overshoot a key and swing the lens through a wall.
+type Tangents = { pos: Float64Array; look: Float64Array };
+const tangentCache = new WeakMap<Key[], Tangents>();
+
+function tangentsFor(keys: Key[]): Tangents {
+  const cached = tangentCache.get(keys);
+  if (cached) return cached;
+  const n = keys.length;
+  const pos = new Float64Array(n * 3);
+  const look = new Float64Array(n * 3);
+  for (let i = 1; i < n - 1; i++) {
+    const dp = keys[i + 1].p - keys[i].p;
+    const dm = keys[i].p - keys[i - 1].p;
+    const span = dp + dm || 1;
+    for (let c = 0; c < 3; c++) {
+      const slopePrev = (keys[i].pos[c] - keys[i - 1].pos[c]) / (dm || 1);
+      const slopeNext = (keys[i + 1].pos[c] - keys[i].pos[c]) / (dp || 1);
+      const slopeLookPrev = (keys[i].look[c] - keys[i - 1].look[c]) / (dm || 1);
+      const slopeLookNext = (keys[i + 1].look[c] - keys[i].look[c]) / (dp || 1);
+      const clamp = (prev: number, next: number, m: number) => {
+        if (prev * next <= 0) return 0;
+        const lim = 3 * Math.min(Math.abs(prev), Math.abs(next));
+        return Math.sign(m) * Math.min(Math.abs(m), lim);
+      };
+      pos[i * 3 + c] = clamp(
+        slopePrev,
+        slopeNext,
+        (keys[i + 1].pos[c] - keys[i - 1].pos[c]) / span
+      );
+      look[i * 3 + c] = clamp(
+        slopeLookPrev,
+        slopeLookNext,
+        (keys[i + 1].look[c] - keys[i - 1].look[c]) / span
+      );
+    }
+  }
+  const t = { pos, look };
+  tangentCache.set(keys, t);
+  return t;
+}
+
 function sample(keys: Key[], p: number, outPos: THREE.Vector3, outLook: THREE.Vector3) {
   const t = clamp01(p);
   let i = 0;
   while (i < keys.length - 2 && t >= keys[i + 1].p) i++;
   const a = keys[i];
   const b = keys[i + 1];
-  const raw = clamp01((t - a.p) / Math.max(0.0001, b.p - a.p));
-  const e = smooth(0, 1, raw);
-  vPos.set(
-    a.pos[0] + (b.pos[0] - a.pos[0]) * e,
-    a.pos[1] + (b.pos[1] - a.pos[1]) * e,
-    a.pos[2] + (b.pos[2] - a.pos[2]) * e
-  );
-  vLook.set(
-    a.look[0] + (b.look[0] - a.look[0]) * e,
-    a.look[1] + (b.look[1] - a.look[1]) * e,
-    a.look[2] + (b.look[2] - a.look[2]) * e
-  );
+  const dt = Math.max(0.0001, b.p - a.p);
+  const s = clamp01((t - a.p) / dt);
+  // hermite basis and its tangent terms
+  const s2 = s * s;
+  const s3 = s2 * s;
+  const h00 = 2 * s3 - 3 * s2 + 1;
+  const h10 = s3 - 2 * s2 + s;
+  const h01 = -2 * s3 + 3 * s2;
+  const h11 = s3 - s2;
+  const m = tangentsFor(keys);
+  const put = (out: THREE.Vector3, p0: [number, number, number], p1: [number, number, number], arr: Float64Array) => {
+    const m0 = i * 3;
+    const m1 = (i + 1) * 3;
+    out.set(
+      h00 * p0[0] + h10 * dt * arr[m0] + h01 * p1[0] + h11 * dt * arr[m1],
+      h00 * p0[1] + h10 * dt * arr[m0 + 1] + h01 * p1[1] + h11 * dt * arr[m1 + 1],
+      h00 * p0[2] + h10 * dt * arr[m0 + 2] + h01 * p1[2] + h11 * dt * arr[m1 + 2]
+    );
+  };
+  put(vPos, a.pos, b.pos, m.pos);
+  put(vLook, a.look, b.look, m.look);
   outPos.copy(vPos);
   outLook.copy(vLook);
 }
