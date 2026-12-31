@@ -324,6 +324,13 @@ export default function Page() {
           </div>
         </section>
 
+        {/* ------------------------------- the walk ---------------------------- */}
+        {/* A band of page that is nothing but the tour. Its height is the length
+            of the walk, so a level takes as long to walk as it should however
+            tall the rest of the site measures, and the pacing does not change
+            when a section is added. The canvas is fixed behind it. */}
+        <div data-walk-track aria-hidden="true" className="h-[1300vh] md:h-[2600vh]" />
+
         {/* ------------------------------ contact ----------------------------- */}
         <section id="contact" className="relative pb-16 pt-24 md:pt-36">
           <div className="mx-auto max-w-[1500px] px-6 md:px-8">
