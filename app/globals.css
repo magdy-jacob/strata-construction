@@ -73,14 +73,21 @@ header[data-nav],
 }
 
 body[data-tour="inside"] main,
+body[data-tour="exit"] main,
 body[data-tour="inside"] [data-shade],
+body[data-tour="exit"] [data-shade],
 body[data-tour="inside"] header[data-nav],
-body[data-tour="inside"] [data-hud] {
+body[data-tour="exit"] header[data-nav],
+body[data-tour="inside"] [data-hud],
+body[data-tour="exit"] [data-hud] {
   /* the nav is set inline by its intro animation, so this has to win */
   opacity: 0 !important;
 }
 
-body[data-tour="inside"] main {
+/* the walk out of the building is still the tour: the page only comes back
+   once the camera has settled behind the tower */
+body[data-tour="inside"] main,
+body[data-tour="exit"] main {
   pointer-events: none;
 }
 
