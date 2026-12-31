@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import Lenis from "lenis";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
-import { scrollStore, trackStore } from "@/lib/store";
+import { scrollStore } from "@/lib/store";
 import { loadStore, subscribeLoad } from "@/lib/loadstore";
 
 export default function ScrollDirector() {
@@ -26,36 +26,12 @@ export default function ScrollDirector() {
     }
 
     const ctx = gsap.context(() => {
-      // The walk has a track of its own: a tall band of page that is nothing
-      // but the tour. Its length is the length of the walk, so a level takes
-      // as long as it should however tall the rest of the site happens to be,
-      // and the pacing does not change when a section is added or removed.
-      const track = document.querySelector<HTMLElement>("[data-walk-track]");
-      let top = 0;
-      let span = 1;
-      const measure = () => {
-        if (!track) return;
-        top = Math.max(1, track.getBoundingClientRect().top + window.scrollY);
-        span = Math.max(1, track.offsetHeight - window.innerHeight);
-      };
-      const sync = () => {
-        const y = window.scrollY;
-        scrollStore.target = Math.min(1, Math.max(0, y / top));
-        trackStore.live = y >= top - 1;
-        trackStore.target = Math.min(1, Math.max(0, (y - top) / span));
-      };
-      measure();
-      sync();
-      ScrollTrigger.addEventListener("refresh", () => {
-        measure();
-        sync();
-      });
-      window.addEventListener("resize", measure);
-
       ScrollTrigger.create({
         start: 0,
         end: "max",
-        onUpdate: sync,
+        onUpdate: (self) => {
+          scrollStore.target = self.progress;
+        },
       });
 
       gsap.utils.toArray<HTMLElement>("[data-reveal]").forEach((el) => {
