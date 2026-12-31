@@ -10,7 +10,7 @@ import { createWorld } from "@/lib/world";
 import { loadAssets } from "@/lib/assets";
 import { planFor } from "@/lib/plans";
 import { premiumCamera } from "@/lib/premium";
-import { CAM_EXTERIOR, scrollStore, trackStore, walkStore, updateWalk } from "@/lib/store";
+import { scrollStore, walkStore, updateWalk } from "@/lib/store";
 import { markFonts, markFrame, markWorld } from "@/lib/loadstore";
 
 export default function Scene() {
@@ -100,11 +100,7 @@ export default function Scene() {
       (window as unknown as { __cam: () => unknown }).__cam = () => ({
         p: scrollStore.value,
         target: scrollStore.target,
-        camP: trackStore.live ? CAM_EXTERIOR + (1 - CAM_EXTERIOR) * trackStore.value : CAM_EXTERIOR * scrollStore.value,
-        track: trackStore.value,
-        live: trackStore.live,
         floor: walkStore.floor,
-        phase: walkStore.phase,
         pos: camera.position.toArray(),
         look: [camLook.x, camLook.y, camLook.z],
         fov: camera.fov,
@@ -248,37 +244,25 @@ export default function Scene() {
 
     const clock = new THREE.Clock();
     let first = true;
-    let elapsed = 0;
 
     renderer.setAnimationLoop(() => {
       const t0 = probe ? performance.now() : 0;
       if (probe) renderer.info.reset();
-      // time-based smoothing, so the glide is the same on a 30 Hz screen as on
-      // a 120 Hz one, and a frame that took half a second does not fling the
-      // camera across the room
-      const dt = Math.min(0.1, clock.getDelta());
-      elapsed += dt;
-      const t = elapsed;
-      const damp = reduce ? 1 : 1 - Math.exp(-dt * 5.3);
+      const t = clock.getElapsedTime();
+      const damp = reduce ? 1 : 0.085;
       scrollStore.value += (scrollStore.target - scrollStore.value) * damp;
-      trackStore.value += (trackStore.target - trackStore.value) * damp;
       const p = scrollStore.value;
-      // the camera's own progress: the tower from outside up to the walk track,
-      // then the whole track is the walk
-      const camP = trackStore.live
-        ? CAM_EXTERIOR + (1 - CAM_EXTERIOR) * trackStore.value
-        : CAM_EXTERIOR * p;
 
       pointer.x += (pointer.tx - pointer.x) * 0.05;
       pointer.y += (pointer.ty - pointer.y) * 0.05;
 
-      updateWalk(camP, trackStore.live);
+      updateWalk(p);
       if (world) world.setWalkFloor(walkStore.floor);
       if (hero) {
         camera.position.copy(hero.pos);
         camera.lookAt(hero.look);
       } else if (world) {
-        world.cameraAt(camP, camPos, camLook);
+        world.cameraAt(p, camPos, camLook);
         camera.position.set(camPos.x + pointer.x * 1.4, camPos.y - pointer.y * 0.9, camPos.z);
         camera.lookAt(camLook);
       }
